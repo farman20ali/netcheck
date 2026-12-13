@@ -27,6 +27,7 @@ def test_mcp_tool_call_dns(mock_dns):
     content_text = res["content"][0]["text"]
     parsed = json.loads(content_text)
     assert parsed["success"] is True
+    assert parsed["ips"] == ["1.1.1.1"]
     assert parsed["metadata"]["ips"] == ["1.1.1.1"]
     assert res.get("isError") is None or res.get("isError") is False
 
@@ -85,3 +86,41 @@ def test_mcp_scan_ports_invalid_top_ports_and_delay():
     res2 = call_tool("scan_ports", {"host": "127.0.0.1", "delay": -0.5})
     assert res2.get("isError") is True
     assert "non-negative" in res2["content"][0]["text"]
+
+
+@patch("netcheck.modules.diagnose.diagnose_host")
+def test_mcp_diagnose_host_success_and_limits(mock_diag):
+    mock_diag.return_value = {
+        "type": "diagnose",
+        "target": "example.com",
+        "status": "SUCCESS",
+        "latency_ms": 33.2,
+        "success": True,
+        "error": None,
+        "ips": ["93.184.216.34"],
+        "metadata": {"summary": {"dns_ok": True}, "checks": {}},
+    }
+    res = call_tool("diagnose_host", {"target": "example.com"})
+    assert res.get("isError") is not True
+    parsed = json.loads(res["content"][0]["text"])
+    assert parsed["type"] == "diagnose"
+
+    res_err = call_tool("diagnose_host", {"target": "example.com", "ports": list(range(1, 105))})
+    assert res_err.get("isError") is True
+    assert "safety limit of 100" in res_err["content"][0]["text"]
+
+
+@patch("netcheck.modules.dns.reverse_dns")
+def test_mcp_dns_lookup_reverse_flag(mock_rev):
+    mock_rev.return_value = {
+        "type": "dns",
+        "target": "8.8.8.8",
+        "status": "SUCCESS",
+        "latency_ms": 8.0,
+        "success": True,
+        "error": None,
+        "metadata": {"query_type": "PTR", "ip": "8.8.8.8", "hostname": "dns.google"},
+    }
+    res = call_tool("dns_lookup", {"host": "8.8.8.8", "reverse": True})
+    assert res.get("isError") is not True
+    assert json.loads(res["content"][0]["text"])["metadata"]["hostname"] == "dns.google"

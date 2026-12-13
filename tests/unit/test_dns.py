@@ -16,6 +16,7 @@ class TestDNSLookup:
         res = dns_lookup("example.com")
         assert res["success"] is True
         assert res["status"] == "SUCCESS"
+        assert "93.184.216.34" in res["ips"]
         assert "93.184.216.34" in res["metadata"]["ips"]
 
     @patch("socket.getaddrinfo")

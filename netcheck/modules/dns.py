@@ -23,6 +23,7 @@ def dns_lookup(raw_target: str, timeout: float = 5.0) -> Dict[str, Any]:
             "latency_ms": 0.0,
             "success": False,
             "error": "Empty host target",
+            "ips": [],
             "metadata": {}
         }
 
@@ -33,6 +34,7 @@ def dns_lookup(raw_target: str, timeout: float = 5.0) -> Dict[str, Any]:
         "latency_ms": None,
         "success": False,
         "error": None,
+        "ips": [],
         "metadata": {
             "resolved_host": host,
             "ips": [],
@@ -56,6 +58,7 @@ def dns_lookup(raw_target: str, timeout: float = 5.0) -> Dict[str, Any]:
         result["status"] = "SUCCESS"
         result["success"] = True
         result["latency_ms"] = 0.0
+        result["ips"] = [host]
         result["metadata"]["ips"] = [host]
         # Attempt a quick reverse lookup
         try:
@@ -72,6 +75,7 @@ def dns_lookup(raw_target: str, timeout: float = 5.0) -> Dict[str, Any]:
     if cached:
         result.update(cached)
         result["target"] = raw_target
+        result["ips"] = result.get("metadata", {}).get("ips", [])
         return result
 
     start_time = time.perf_counter()
@@ -104,6 +108,7 @@ def dns_lookup(raw_target: str, timeout: float = 5.0) -> Dict[str, Any]:
         result["status"] = "SUCCESS"
         result["success"] = True
         result["latency_ms"] = round(duration_ms, 2)
+        result["ips"] = ips
         result["metadata"]["ips"] = ips
         result["metadata"]["aliases"] = aliases
 

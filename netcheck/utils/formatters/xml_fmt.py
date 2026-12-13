@@ -317,11 +317,37 @@ def _fmt_discover(res: Dict[str, Any]) -> str:
     return _to_xml_str(root)
 
 
+def _fmt_diagnose(res: Dict[str, Any]) -> str:
+    meta = res.get("metadata", {})
+    summary = meta.get("summary", {})
+    root = ET.Element("host_diagnosis", date=_now(),
+                      target=str(res.get("target", "")),
+                      status=str(res.get("status", "")),
+                      success=str(res.get("success", False)).lower())
+    if res.get("latency_ms") is not None:
+        ET.SubElement(root, "latency_ms").text = str(res.get("latency_ms"))
+    sum_e = ET.SubElement(root, "summary")
+    ET.SubElement(sum_e, "dns_ok").text = str(summary.get("dns_ok")).lower()
+    if summary.get("ping_ok") is not None:
+        ET.SubElement(sum_e, "ping_ok").text = str(summary.get("ping_ok")).lower()
+    if summary.get("http_status") is not None:
+        ET.SubElement(sum_e, "http_status").text = str(summary.get("http_status"))
+    if summary.get("ssl_valid") is not None:
+        ET.SubElement(sum_e, "ssl_valid").text = str(summary.get("ssl_valid")).lower()
+    ports_e = ET.SubElement(sum_e, "open_ports")
+    for p in summary.get("open_ports", []):
+        ET.SubElement(ports_e, "port").text = str(p)
+    if res.get("error"):
+        ET.SubElement(root, "error").text = res.get("error")
+    return _to_xml_str(root)
+
+
 _SINGLE_DISPATCH = {
     "interfaces": _fmt_interfaces, "dns": _fmt_dns, "http": _fmt_http,
     "ssl": _fmt_ssl, "ping": _fmt_ping, "ports": _fmt_ports,
     "scan": _fmt_scan, "traceroute": _fmt_traceroute, "whois": _fmt_whois,
     "udp": _fmt_udp, "mtr": _fmt_mtr, "discover": _fmt_discover,
+    "diagnose": _fmt_diagnose,
 }
 
 

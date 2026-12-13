@@ -96,6 +96,12 @@ SUBCOMMANDS (v{__version__}):
     discover <target>           Subnet host discovery sweep (ICMP + TCP 22/80/443 fallback)
       -j, --jobs <n>              Parallel probe workers (default: 50)
 
+    diagnose <target>           Run DNS, ping, common ports, HTTP, and SSL checks in one call
+      -p, --ports <spec>          Ports to probe (default: 22,80,443,8080,8443; max 100)
+      --no-http                   Skip HTTP check
+      --no-ssl                    Skip SSL certificate check
+      -c, --count <n>             Ping packet count (default: 2)
+
     interfaces                  List local network interfaces
       --all                       Include inactive/down interfaces
       --public                    Also resolve and show public IP
@@ -175,6 +181,7 @@ EXAMPLES:
     {cmd_name} udp 8.8.8.8 53
     {cmd_name} discover 192.168.1.0/24
     {cmd_name} discover 10.0.0.1-50 -j 30
+    {cmd_name} diagnose example.com
 
     # Port scanning
     {cmd_name} scan 192.168.1.1            # default top-1000 ports

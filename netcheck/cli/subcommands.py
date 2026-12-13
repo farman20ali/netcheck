@@ -193,6 +193,14 @@ def _build_discover_parser(base: argparse.ArgumentParser, env_jobs: int) -> None
                       help="Concurrent probe workers (default: 50)")
 
 
+def _build_diagnose_parser(base: argparse.ArgumentParser) -> None:
+    base.add_argument("target", help="Target hostname, IP address, or URL")
+    base.add_argument("-p", "--ports", help="Comma-separated ports or range to probe (max 100)")
+    base.add_argument("--no-http", action="store_true", help="Skip HTTP check")
+    base.add_argument("--no-ssl", action="store_true", help="Skip SSL certificate check")
+    base.add_argument("-c", "--count", type=int, default=2, help="Ping packet count (default: 2)")
+
+
 # ---------------------------------------------------------------------------
 # Per-subcommand execution helpers
 # ---------------------------------------------------------------------------
@@ -664,6 +672,41 @@ def _run_dns_propagation(args) -> bool:
     return res["success"]
 
 
+def _run_diagnose(args) -> bool:
+    use_color = None if not args.no_color else False
+    fmt = "json" if args.json else args.format
+    from netcheck.modules.diagnose import MAX_DIAGNOSE_PORTS, diagnose_host
+    port_list = None
+    if getattr(args, "ports", None):
+        port_list = expand_port_range(args.ports)
+        if not port_list:
+            err_msg = f"Invalid ports specification: '{args.ports}'"
+            if fmt == "json":
+                print(format_json([{"type": "diagnose", "target": args.target, "status": "FAILED", "latency_ms": None, "success": False, "error": err_msg, "ips": [], "metadata": {"summary": {}, "checks": {}}}]))
+            else:
+                print(f"Error: {err_msg}", file=sys.stderr)
+            sys.exit(EXIT_BAD_ARGS)
+        if len(port_list) > MAX_DIAGNOSE_PORTS:
+            err_msg = f"Port list exceeds safety limit of {MAX_DIAGNOSE_PORTS} ports ({len(port_list)} requested)."
+            if fmt == "json":
+                print(format_json([{"type": "diagnose", "target": args.target, "status": "FAILED", "latency_ms": None, "success": False, "error": err_msg, "ips": [], "metadata": {"summary": {}, "checks": {}}}]))
+            else:
+                print(f"Error: {err_msg}", file=sys.stderr)
+            sys.exit(EXIT_BAD_ARGS)
+
+    res = diagnose_host(
+        args.target,
+        ports=port_list,
+        check_http=not getattr(args, "no_http", False),
+        check_ssl=not getattr(args, "no_ssl", False),
+        ping_count=getattr(args, "count", 2),
+        timeout=args.timeout,
+    )
+    print(_fmt_output([res], fmt, verbose=args.verbose, use_color=use_color))
+    _record_results_and_check_alerts([res], "diagnose", args)
+    return res["success"]
+
+
 # ---------------------------------------------------------------------------
 # Main dispatcher
 # ---------------------------------------------------------------------------
@@ -671,7 +714,7 @@ def _run_dns_propagation(args) -> bool:
 SUBCOMMANDS = frozenset({
     "tcp", "dns", "http", "ssl", "ping",
     "interfaces", "ports", "traceroute", "scan", "whois", "mcp", "config", "serve",
-    "udp", "mtr", "preset", "discover", "dns-propagation",
+    "udp", "mtr", "preset", "discover", "dns-propagation", "diagnose",
 })
 
 
@@ -735,6 +778,8 @@ def handle_subcommands(
         _build_preset_parser(base, env_jobs)
     elif subcommand == "discover":
         _build_discover_parser(base, env_jobs)
+    elif subcommand == "diagnose":
+        _build_diagnose_parser(base)
     elif subcommand == "dns-propagation":
         base.add_argument("host", help="Domain name to check propagation for")
     else:
@@ -761,6 +806,7 @@ def handle_subcommands(
         "mtr":             lambda: _run_mtr(args),
         "preset":          lambda: _run_preset(args, env_jobs),
         "discover":        lambda: _run_discover(args),
+        "diagnose":        lambda: _run_diagnose(args),
     }
     execute_fn = _dispatch[subcommand]
 

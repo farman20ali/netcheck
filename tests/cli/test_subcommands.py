@@ -93,3 +93,33 @@ def test_handle_subcommands_scan_bad_args_json(capsys):
     out2 = json.loads(capsys.readouterr().out)
     assert out2["success"] is False
     assert "--top-ports" in out2["error"]
+
+
+@patch("netcheck.modules.diagnose.diagnose_host")
+def test_handle_subcommands_diagnose(mock_diag, capsys):
+    mock_diag.return_value = {
+        "type": "diagnose",
+        "target": "example.com",
+        "status": "SUCCESS",
+        "latency_ms": 20.0,
+        "success": True,
+        "error": None,
+        "ips": ["93.184.216.34"],
+        "metadata": {"summary": {"dns_ok": True, "ping_ok": True, "open_ports": [443], "http_status": 200, "ssl_valid": True}, "checks": {}},
+    }
+    with pytest.raises(SystemExit) as exc:
+        handle_subcommands("diagnose", ["example.com", "-f", "json"])
+    assert exc.value.code == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["type"] == "diagnose"
+    assert out["summary"]["open_ports"] == [443]
+
+
+def test_handle_subcommands_diagnose_bad_ports_json(capsys):
+    from netcheck.cli.exitcodes import EXIT_BAD_ARGS
+    with pytest.raises(SystemExit) as exc:
+        handle_subcommands("diagnose", ["example.com", "-p", "bad", "-f", "json"])
+    assert exc.value.code == EXIT_BAD_ARGS
+    out = json.loads(capsys.readouterr().out)
+    assert out["success"] is False
+    assert "Invalid ports" in out["error"]
