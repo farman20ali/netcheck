@@ -1,6 +1,7 @@
 """
 Unit/Integration tests for netcheck.cli.subcommands
 """
+import json
 from unittest.mock import patch
 
 import pytest
@@ -75,3 +76,20 @@ def test_handle_subcommands_scan_banner(mock_scan):
     assert exc.value.code == 0
     mock_scan.assert_called_once()
     assert mock_scan.call_args[1]["banner"] is True
+
+
+def test_handle_subcommands_scan_bad_args_json(capsys):
+    from netcheck.cli.exitcodes import EXIT_BAD_ARGS
+    with pytest.raises(SystemExit) as exc:
+        handle_subcommands("scan", ["127.0.0.1", "-p", "bad", "-f", "json"])
+    assert exc.value.code == EXIT_BAD_ARGS
+    out = json.loads(capsys.readouterr().out)
+    assert out["success"] is False
+    assert "Invalid ports format" in out["error"]
+
+    with pytest.raises(SystemExit) as exc2:
+        handle_subcommands("scan", ["127.0.0.1", "--top-ports", "2000", "--json"])
+    assert exc2.value.code == EXIT_BAD_ARGS
+    out2 = json.loads(capsys.readouterr().out)
+    assert out2["success"] is False
+    assert "--top-ports" in out2["error"]

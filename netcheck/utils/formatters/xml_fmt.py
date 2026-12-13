@@ -39,6 +39,50 @@ def _fmt_interfaces(res: Dict[str, Any]) -> str:
 
 def _fmt_dns(res: Dict[str, Any]) -> str:
     meta = res.get("metadata", {})
+    query_type = meta.get("query_type")
+
+    if query_type == "propagation":
+        consistent = meta.get("consistent")
+        attrs = {
+            "date": _now(),
+            "target": res.get("target", ""),
+            "query_type": "propagation",
+            "success": str(res.get("success", False)).lower(),
+        }
+        if consistent is not None:
+            attrs["consistent"] = str(consistent).lower()
+        root = ET.Element("dns_propagation", **attrs)
+        resolvers_e = ET.SubElement(root, "resolvers")
+        for r in meta.get("resolvers", []):
+            re_elem = ET.SubElement(
+                resolvers_e, "resolver",
+                name=str(r.get("resolver", "")),
+                ip=str(r.get("resolver_ip", "")),
+                success=str(r.get("success", False)).lower(),
+                latency_ms=str(r.get("latency_ms")) if r.get("latency_ms") is not None else "",
+            )
+            for ip in r.get("ips", []):
+                ET.SubElement(re_elem, "ip").text = ip
+            if r.get("error"):
+                ET.SubElement(re_elem, "error").text = r["error"]
+        if res.get("latency_ms") is not None:
+            ET.SubElement(root, "latency_ms").text = str(res.get("latency_ms"))
+        if res.get("error"):
+            ET.SubElement(root, "error").text = res.get("error")
+        return _to_xml_str(root)
+
+    if query_type == "PTR":
+        root = ET.Element("reverse_dns", date=_now(),
+                          target=res.get("target", ""),
+                          success=str(res.get("success", False)).lower())
+        ET.SubElement(root, "ip").text = meta.get("ip", "")
+        ET.SubElement(root, "hostname").text = meta.get("hostname") or ""
+        if res.get("latency_ms") is not None:
+            ET.SubElement(root, "latency_ms").text = str(res.get("latency_ms"))
+        if res.get("error"):
+            ET.SubElement(root, "error").text = res.get("error")
+        return _to_xml_str(root)
+
     root = ET.Element("dns_lookup", date=_now(),
                       target=res.get("target", ""),
                       success=str(res.get("success", False)).lower())
@@ -140,10 +184,23 @@ def _fmt_scan(res: Dict[str, Any]) -> str:
         ET.SubElement(ips_e, "ip").text = ip
     open_e = ET.SubElement(root, "open_ports")
     for p in meta.get("open_ports", []):
-        ET.SubElement(open_e, "port",
-                      number=str(p.get("port", "")),
-                      service=str(p.get("service", "")),
-                      latency_ms=str(p.get("latency_ms", "")))
+        attrs = {
+            "number": str(p.get("port", "")),
+            "service": str(p.get("service", "")),
+            "latency_ms": str(p.get("latency_ms", "")),
+        }
+        if p.get("version"):
+            attrs["version"] = str(p["version"])
+        if p.get("banner"):
+            attrs["banner"] = str(p["banner"])
+        ET.SubElement(open_e, "port", **attrs)
+    filtered_ports = meta.get("filtered_ports", [])
+    if filtered_ports:
+        filt_e = ET.SubElement(root, "filtered_ports")
+        for p in filtered_ports:
+            ET.SubElement(filt_e, "port",
+                          number=str(p.get("port", "")),
+                          service=str(p.get("service", "")))
     return _to_xml_str(root)
 
 
@@ -238,11 +295,33 @@ def _fmt_mtr(res: Dict[str, Any]) -> str:
     return _to_xml_str(root)
 
 
+def _fmt_discover(res: Dict[str, Any]) -> str:
+    meta = res.get("metadata", {})
+    root = ET.Element("host_discovery", date=_now(),
+                      target=str(res.get("target", "")),
+                      success=str(res.get("success", False)).lower(),
+                      total_hosts=str(meta.get("total_hosts", 0)),
+                      live_hosts=str(meta.get("live_hosts", 0)))
+    if res.get("latency_ms") is not None:
+        ET.SubElement(root, "latency_ms").text = str(res.get("latency_ms"))
+    hosts_e = ET.SubElement(root, "hosts")
+    for h in meta.get("hosts", []):
+        ET.SubElement(hosts_e, "host",
+                      ip=str(h.get("ip", "")),
+                      status=str(h.get("status", "")),
+                      method=str(h.get("method") or ""),
+                      latency_ms=str(h.get("latency_ms")) if h.get("latency_ms") is not None else "",
+                      hostname=str(h.get("hostname") or ""))
+    if res.get("error"):
+        ET.SubElement(root, "error").text = res.get("error")
+    return _to_xml_str(root)
+
+
 _SINGLE_DISPATCH = {
     "interfaces": _fmt_interfaces, "dns": _fmt_dns, "http": _fmt_http,
     "ssl": _fmt_ssl, "ping": _fmt_ping, "ports": _fmt_ports,
     "scan": _fmt_scan, "traceroute": _fmt_traceroute, "whois": _fmt_whois,
-    "udp": _fmt_udp, "mtr": _fmt_mtr,
+    "udp": _fmt_udp, "mtr": _fmt_mtr, "discover": _fmt_discover,
 }
 
 

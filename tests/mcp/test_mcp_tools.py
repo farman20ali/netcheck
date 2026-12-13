@@ -57,3 +57,31 @@ def test_mcp_scan_port_safety_limit():
     res = call_tool("scan_ports", {"host": "127.0.0.1", "ports": ports})
     assert res.get("isError") is True
     assert "safety limit of 1000 ports" in res["content"][0]["text"]
+
+
+@patch("netcheck.modules.port_scanner.scan_ports")
+def test_mcp_scan_ports_fast_banner_delay(mock_scan):
+    mock_scan.return_value = {
+        "type": "scan",
+        "target": "127.0.0.1",
+        "status": "SUCCESS",
+        "success": True,
+        "metadata": {"open_ports": [], "closed_ports": [], "filtered_ports": []},
+    }
+    res = call_tool("scan_ports", {"host": "127.0.0.1", "fast": True, "banner": True, "delay": 0.05})
+    assert res.get("isError") is not True
+    mock_scan.assert_called_once()
+    kwargs = mock_scan.call_args[1]
+    assert len(kwargs["ports"]) == 100
+    assert kwargs["banner"] is True
+    assert kwargs["delay"] == 0.05
+
+
+def test_mcp_scan_ports_invalid_top_ports_and_delay():
+    res1 = call_tool("scan_ports", {"host": "127.0.0.1", "top_ports": 2000})
+    assert res1.get("isError") is True
+    assert "between 1 and 1000" in res1["content"][0]["text"]
+
+    res2 = call_tool("scan_ports", {"host": "127.0.0.1", "delay": -0.5})
+    assert res2.get("isError") is True
+    assert "non-negative" in res2["content"][0]["text"]

@@ -94,7 +94,16 @@ def get_top_ports(count: int = 100) -> list:
     count = min(count, 1000)
     if count <= len(TOP_100_PORTS):
         return sorted(TOP_100_PORTS[:count])
-    # For count > 100 up to 1000, supplement with common services ports and sequential common ports
-    extra = set(range(1, 1024)) - set(TOP_100_PORTS)
-    combined = sorted(set(TOP_100_PORTS) | set(list(extra)[: count - len(TOP_100_PORTS)]))
-    return combined[:count]
+    # Prioritize curated service ports (>1023 included) before filling with 1..1023
+    seen = set(TOP_100_PORTS)
+    ordered_extra = []
+    for p in sorted(_CURATED_SERVICES.keys()):
+        if p not in seen:
+            seen.add(p)
+            ordered_extra.append(p)
+    for p in range(1, 1024):
+        if p not in seen:
+            seen.add(p)
+            ordered_extra.append(p)
+    needed = count - len(TOP_100_PORTS)
+    return sorted(TOP_100_PORTS + ordered_extra[:needed])

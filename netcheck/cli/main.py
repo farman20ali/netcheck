@@ -249,7 +249,11 @@ def run_quick_test(
     targets = [(h, p) for h in hosts for p in ports]
 
     if not targets:
-        print("Error: No valid host or port specified", file=sys.stderr)
+        err_msg = f"Invalid host or port specified: host='{host}' port='{port_str}'"
+        if fmt == "json":
+            print(format_json([{"type": "tcp", "target": f"{host}:{port_str}", "status": "FAILED", "latency_ms": None, "success": False, "error": err_msg}]))
+        else:
+            print("Error: No valid host or port specified", file=sys.stderr)
         if exit_on_complete:
             sys.exit(EXIT_BAD_ARGS)
         return False

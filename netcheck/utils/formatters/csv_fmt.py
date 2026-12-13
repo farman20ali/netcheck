@@ -34,6 +34,36 @@ def _fmt_dns(res: Dict[str, Any]) -> str:
     meta = res.get("metadata", {})
     output = io.StringIO()
     w = _writer(output)
+    query_type = meta.get("query_type")
+
+    if query_type == "propagation":
+        w.writerow(["Target", "Resolver", "Resolver_IP", "Success", "Latency_MS", "IPs", "Consistent", "Error"])
+        consistent = meta.get("consistent")
+        for r in meta.get("resolvers", []):
+            w.writerow([
+                res.get("target"),
+                r.get("resolver", ""),
+                r.get("resolver_ip", ""),
+                "SUCCESS" if r.get("success", False) else "FAILED",
+                r.get("latency_ms") if r.get("latency_ms") is not None else "N/A",
+                ", ".join(r.get("ips", [])),
+                "" if consistent is None else str(consistent),
+                r.get("error") or "",
+            ])
+        return output.getvalue()
+
+    if query_type == "PTR":
+        w.writerow(["Target", "IP", "Hostname", "Success", "Latency_MS", "Error"])
+        w.writerow([
+            res.get("target"),
+            meta.get("ip", ""),
+            meta.get("hostname") or "",
+            "SUCCESS" if res.get("success", False) else "FAILED",
+            res.get("latency_ms") if res.get("latency_ms") is not None else "N/A",
+            res.get("error") or "",
+        ])
+        return output.getvalue()
+
     w.writerow(["Target", "Resolved_Host", "IP", "Reverse_DNS", "Success", "Latency_MS", "Error"])
     ips = meta.get("ips", [])
     rev = meta.get("reverse_dns", "") or ""
@@ -123,9 +153,14 @@ def _fmt_scan(res: Dict[str, Any]) -> str:
     w = _writer(output)
     w.writerow(["Target", "Port", "Status", "Service", "Latency_MS"])
     for p in meta.get("open_ports", []):
+        svc = p.get("service", "")
+        if p.get("version"):
+            svc = f"{svc} ({p['version']})" if svc else str(p["version"])
         w.writerow([res.get("target"), p.get("port", ""), "OPEN",
-                    p.get("service", ""),
+                    svc,
                     p.get("latency_ms") if p.get("latency_ms") is not None else "N/A"])
+    for p in meta.get("filtered_ports", []):
+        w.writerow([res.get("target"), p.get("port", ""), "FILTERED", p.get("service", ""), "N/A"])
     for p in meta.get("closed_ports", []):
         w.writerow([res.get("target"), p.get("port", ""), "CLOSED", p.get("service", ""), "N/A"])
     return output.getvalue()
@@ -224,6 +259,28 @@ def _fmt_mtr(res: Dict[str, Any]) -> str:
     return output.getvalue()
 
 
+def _fmt_discover(res: Dict[str, Any]) -> str:
+    meta = res.get("metadata", {})
+    output = io.StringIO()
+    w = _writer(output)
+    w.writerow(["Target", "IP", "Status", "Method", "Latency_MS", "Hostname", "Error"])
+    hosts = meta.get("hosts", [])
+    if hosts:
+        for h in hosts:
+            w.writerow([
+                res.get("target"),
+                h.get("ip", ""),
+                h.get("status", ""),
+                h.get("method") or "",
+                h.get("latency_ms") if h.get("latency_ms") is not None else "N/A",
+                h.get("hostname") or "",
+                res.get("error") or "",
+            ])
+    else:
+        w.writerow([res.get("target"), "", "NO_LIVE_HOSTS" if res.get("success") else "FAILED", "", "N/A", "", res.get("error") or ""])
+    return output.getvalue()
+
+
 _SINGLE_DISPATCH = {
     "interfaces": _fmt_interfaces,
     "dns": _fmt_dns,
@@ -236,6 +293,7 @@ _SINGLE_DISPATCH = {
     "whois": _fmt_whois,
     "udp": _fmt_udp,
     "mtr": _fmt_mtr,
+    "discover": _fmt_discover,
 }
 
 

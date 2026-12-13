@@ -88,6 +88,7 @@ def _fmt_scan(res: Dict[str, Any]) -> str:
         "ips": meta.get("ips", []),
         "open_ports": meta.get("open_ports", []),
         "closed_ports": meta.get("closed_ports", []),
+        "filtered_ports": meta.get("filtered_ports", []),
     }, indent=2)
 
 
@@ -190,6 +191,18 @@ def _fmt_mtr(res: Dict[str, Any]) -> str:
     }, indent=2)
 
 
+def _fmt_discover(res: Dict[str, Any]) -> str:
+    meta = res.get("metadata", {})
+    return json.dumps({
+        "check_date": _now(), "type": "discover",
+        "target": res.get("target"),
+        "success": res.get("success", False),
+        "error": res.get("error"),
+        "latency_ms": res.get("latency_ms"),
+        **meta,
+    }, indent=2)
+
+
 _SINGLE_DISPATCH = {
     "interfaces": _fmt_interfaces,
     "dns": _fmt_dns,
@@ -202,6 +215,7 @@ _SINGLE_DISPATCH = {
     "whois": _fmt_whois,
     "udp": _fmt_udp,
     "mtr": _fmt_mtr,
+    "discover": _fmt_discover,
 }
 
 

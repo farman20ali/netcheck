@@ -75,6 +75,13 @@ def grab_banner(host: str, port: int, timeout: float = 1.0) -> Dict[str, Any]:
             result.update(res)
             return result
 
+    # 7. PostgreSQL (Port 5432)
+    if port == 5432 or default_service in ("postgresql", "postgres"):
+        res = _probe_postgres(host, port, timeout)
+        if res:
+            result.update(res)
+            return result
+
     # Generic fallback: read any immediate banner sent by server
     res = _probe_generic_read(host, port, timeout)
     if res:
@@ -205,6 +212,33 @@ def _probe_mysql(host: str, port: int, timeout: float) -> Optional[Dict[str, Any
                         "banner": f"MySQL {ver_str}",
                         "version": ver_str,
                     }
+    except Exception:
+        pass
+    return None
+
+
+def _probe_postgres(host: str, port: int, timeout: float) -> Optional[Dict[str, Any]]:
+    """Send PostgreSQL SSLRequest packet (8 bytes) and inspect single-byte S/N response."""
+    try:
+        family = socket.AF_INET6 if ":" in host else socket.AF_INET
+        with socket.socket(family, socket.SOCK_STREAM) as sock:
+            sock.settimeout(timeout)
+            sock.connect((host, port))
+            # PostgreSQL SSLRequest: length=8, code=80877103 (0x04d2162f)
+            sock.sendall(b"\x00\x00\x00\x08\x04\xd2\x16\x2f")
+            resp = sock.recv(16)
+            if resp.startswith(b"S"):
+                return {
+                    "detected_service": "postgresql",
+                    "banner": "PostgreSQL (SSL supported)",
+                    "version": None,
+                }
+            if resp.startswith(b"N"):
+                return {
+                    "detected_service": "postgresql",
+                    "banner": "PostgreSQL (SSL not supported)",
+                    "version": None,
+                }
     except Exception:
         pass
     return None

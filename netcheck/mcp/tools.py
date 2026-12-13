@@ -194,6 +194,25 @@ TOOLS_LIST = [
                     "items": {"type": "integer"},
                     "description": "Optional list of port numbers to scan. Defaults to common well-known ports."
                 },
+                "fast": {
+                    "type": "boolean",
+                    "description": "Fast scan: scan the top 100 most common ports (ignored if 'ports' is provided).",
+                    "default": False
+                },
+                "top_ports": {
+                    "type": "integer",
+                    "description": "Scan top N most common ports up to 1000 (ignored if 'ports' or 'fast' is set)."
+                },
+                "banner": {
+                    "type": "boolean",
+                    "description": "Probe open ports for service banners and versions (-sV).",
+                    "default": False
+                },
+                "delay": {
+                    "type": "number",
+                    "description": "Delay in seconds between socket dispatches for rate-limiting (default: 0.0).",
+                    "default": 0.0
+                },
                 "timeout": {
                     "type": "number",
                     "description": "Per-port timeout in seconds (default: 1.5).",
@@ -355,15 +374,42 @@ def call_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
 
         elif name == "scan_ports":
             from netcheck.modules.port_scanner import scan_ports
+            from netcheck.utils.services import get_top_ports
             host = arguments.get("host")
             ports = arguments.get("ports", None)
+            fast = bool(arguments.get("fast", False))
+            top_ports = arguments.get("top_ports", None)
+            banner = bool(arguments.get("banner", False))
+            delay = float(arguments.get("delay", 0.0))
+
+            if delay < 0:
+                return _mcp_error_response("Delay must be non-negative.")
+
+            if ports is None:
+                if fast:
+                    ports = get_top_ports(100)
+                elif top_ports is not None:
+                    top_n = int(top_ports)
+                    if top_n <= 0 or top_n > 1000:
+                        return _mcp_error_response(
+                            f"top_ports must be between 1 and 1000 (got {top_n})."
+                        )
+                    ports = get_top_ports(top_n)
+
             if ports and len(ports) > 1000:
                 return _mcp_error_response(
                     f"Port scan exceeds safety limit of 1000 ports ({len(ports)} requested)."
                 )
             timeout = float(arguments.get("timeout", 1.5))
             max_workers = int(arguments.get("max_workers", 20))
-            res = scan_ports(host, ports=ports, timeout=timeout, max_workers=max_workers)
+            res = scan_ports(
+                host,
+                ports=ports,
+                timeout=timeout,
+                max_workers=max_workers,
+                banner=banner,
+                delay=delay,
+            )
             return _mcp_success_response(res)
 
         elif name == "whois_lookup":

@@ -369,7 +369,14 @@ def _run_scan(args) -> bool:
     if getattr(args, "fast", False):
         from netcheck.utils.services import get_top_ports
         port_list = get_top_ports(100)
-    elif getattr(args, "top_ports", None):
+    elif getattr(args, "top_ports", None) is not None:
+        if args.top_ports <= 0 or args.top_ports > 1000:
+            err_msg = f"--top-ports must be between 1 and 1000 (requested {args.top_ports})."
+            if fmt == "json":
+                print(format_json([{"type": "scan", "target": args.host, "status": "FAILED", "latency_ms": None, "success": False, "error": err_msg, "metadata": {"ips": [], "open_ports": [], "closed_ports": [], "filtered_ports": []}}]))
+            else:
+                print(f"Error: {err_msg}", file=sys.stderr)
+            sys.exit(EXIT_BAD_ARGS)
         from netcheck.utils.services import get_top_ports
         port_list = get_top_ports(args.top_ports)
     elif args.ports:
@@ -380,10 +387,18 @@ def _run_scan(args) -> bool:
             else:
                 port_list = [int(p.strip()) for p in args.ports.split(",")]
         except ValueError:
-            print("Error: Invalid ports format. Use e.g. 80,443 or 80-100", file=sys.stderr)
+            err_msg = "Invalid ports format. Use e.g. 80,443 or 80-100"
+            if fmt == "json":
+                print(format_json([{"type": "scan", "target": args.host, "status": "FAILED", "latency_ms": None, "success": False, "error": err_msg, "metadata": {"ips": [], "open_ports": [], "closed_ports": [], "filtered_ports": []}}]))
+            else:
+                print(f"Error: {err_msg}", file=sys.stderr)
             sys.exit(EXIT_BAD_ARGS)
         if len(port_list) > 1000:
-            print(f"Error: Port scan exceeds safety limit of 1000 ports (requested {len(port_list)}). Specify a smaller range.", file=sys.stderr)
+            err_msg = f"Port scan exceeds safety limit of 1000 ports (requested {len(port_list)}). Specify a smaller range."
+            if fmt == "json":
+                print(format_json([{"type": "scan", "target": args.host, "status": "FAILED", "latency_ms": None, "success": False, "error": err_msg, "metadata": {"ips": [], "open_ports": [], "closed_ports": [], "filtered_ports": []}}]))
+            else:
+                print(f"Error: {err_msg}", file=sys.stderr)
             sys.exit(EXIT_BAD_ARGS)
     res = scan_ports(
         args.host,

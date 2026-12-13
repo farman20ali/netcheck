@@ -453,7 +453,18 @@ def _fmt_scan(res: Dict[str, Any], c: dict) -> str:
             service = p.get("service")
             service_str = f"({service})" if service else ""
             lat = f"{p.get('latency_ms')} ms" if p.get("latency_ms") is not None else ""
-            lines.append(f"  Port {p.get('port'):<5} - OPEN {service_str:<15} {lat}")
+            ver = p.get("version")
+            banner = p.get("banner")
+            extra = f" [{ver}]" if ver else (f" [{banner}]" if banner else "")
+            lines.append(f"  Port {p.get('port'):<5} - OPEN {service_str:<15} {lat}{extra}")
+    filtered_ports = meta.get("filtered_ports", [])
+    if filtered_ports:
+        lines.append("")
+        lines.append(f"🛡️  {c['bold']}Filtered Ports ({len(filtered_ports)}):{c['reset']}")
+        lines.append("─" * 40)
+        preview = ", ".join(str(p.get("port")) for p in filtered_ports[:20])
+        suffix = f" ... (+{len(filtered_ports) - 20} more)" if len(filtered_ports) > 20 else ""
+        lines.append(f"  {preview}{suffix}")
     lines.append("━" * 40)
     return "\n".join(lines)
 
