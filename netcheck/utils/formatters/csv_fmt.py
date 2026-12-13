@@ -281,6 +281,26 @@ def _fmt_discover(res: Dict[str, Any]) -> str:
     return output.getvalue()
 
 
+def _fmt_diagnose(res: Dict[str, Any]) -> str:
+    meta = res.get("metadata", {})
+    summary = meta.get("summary", {})
+    output = io.StringIO()
+    w = _writer(output)
+    w.writerow(["Target", "Status", "DNS_OK", "Ping_OK", "Open_Ports", "HTTP_Status", "SSL_Valid", "Latency_MS", "Error"])
+    w.writerow([
+        res.get("target"),
+        res.get("status", ""),
+        summary.get("dns_ok"),
+        summary.get("ping_ok"),
+        ",".join(str(p) for p in summary.get("open_ports", [])),
+        summary.get("http_status") if summary.get("http_status") is not None else "N/A",
+        summary.get("ssl_valid"),
+        res.get("latency_ms") if res.get("latency_ms") is not None else "N/A",
+        res.get("error") or "",
+    ])
+    return output.getvalue()
+
+
 _SINGLE_DISPATCH = {
     "interfaces": _fmt_interfaces,
     "dns": _fmt_dns,
@@ -294,6 +314,7 @@ _SINGLE_DISPATCH = {
     "udp": _fmt_udp,
     "mtr": _fmt_mtr,
     "discover": _fmt_discover,
+    "diagnose": _fmt_diagnose,
 }
 
 

@@ -84,18 +84,28 @@ TOOLS_LIST = [
     },
     {
         "name": "dns_lookup",
-        "description": "Resolves IPv4 and IPv6 (A/AAAA) IP records for a hostname, using local caching.",
+        "description": "Resolves IPv4 and IPv6 (A/AAAA) IP records for a hostname, or performs reverse PTR lookup (reverse=True) or multi-resolver propagation check (propagate=True).",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "host": {
                     "type": "string",
-                    "description": "Hostname or URL to resolve."
+                    "description": "Hostname, URL, or IP address (for reverse=True)."
                 },
                 "timeout": {
                     "type": "number",
                     "description": "Timeout in seconds (default: 5.0).",
                     "default": 5.0
+                },
+                "reverse": {
+                    "type": "boolean",
+                    "description": "Perform reverse DNS (PTR) lookup for an IP address.",
+                    "default": False
+                },
+                "propagate": {
+                    "type": "boolean",
+                    "description": "Query Google, Cloudflare, Quad9, and OpenDNS for propagation consistency.",
+                    "default": False
                 }
             },
             "required": ["host"]
@@ -292,6 +302,45 @@ TOOLS_LIST = [
             },
             "required": ["host"]
         }
+    },
+    {
+        "name": "diagnose_host",
+        "description": "Runs a comprehensive host diagnostic in one call: DNS resolution, ICMP ping, common port probes, HTTP check, and SSL certificate validation.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "target": {
+                    "type": "string",
+                    "description": "Target hostname, IP address, or URL."
+                },
+                "ports": {
+                    "type": "array",
+                    "items": {"type": "integer"},
+                    "description": "Optional list of ports to probe (max 100). Defaults to [22, 80, 443, 8080, 8443]."
+                },
+                "check_http": {
+                    "type": "boolean",
+                    "description": "Run HTTP/HTTPS status and waterfall timing check (default: true).",
+                    "default": True
+                },
+                "check_ssl": {
+                    "type": "boolean",
+                    "description": "Run SSL/TLS certificate validation (default: true).",
+                    "default": True
+                },
+                "ping_count": {
+                    "type": "integer",
+                    "description": "Number of ICMP ping packets (default: 2).",
+                    "default": 2
+                },
+                "timeout": {
+                    "type": "number",
+                    "description": "Timeout in seconds per probe (default: 3.0).",
+                    "default": 3.0
+                }
+            },
+            "required": ["target"]
+        }
     }
 ]
 
@@ -340,7 +389,16 @@ def call_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
         elif name == "dns_lookup":
             host = arguments.get("host")
             timeout = float(arguments.get("timeout", 5.0))
-            res = dns_lookup(host, timeout)
+            if arguments.get("propagate"):
+                from netcheck.modules.dns import dns_propagation
+                res = dns_propagation(host, timeout=timeout)
+            elif arguments.get("reverse"):
+                from netcheck.modules.dns import reverse_dns
+                res = reverse_dns(host, timeout=timeout)
+            else:
+                res = dns_lookup(host, timeout)
+                if isinstance(res, dict) and "ips" not in res and "ips" in res.get("metadata", {}):
+                    res = {**res, "ips": res["metadata"]["ips"]}
             return _mcp_success_response(res)
 
         elif name == "ping_host":
@@ -433,6 +491,28 @@ def call_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
             max_hops = int(arguments.get("max_hops", 30))
             timeout = float(arguments.get("timeout", 2.0))
             res = mtr(host, count=count, max_hops=max_hops, timeout=timeout)
+            return _mcp_success_response(res)
+
+        elif name == "diagnose_host":
+            from netcheck.modules.diagnose import MAX_DIAGNOSE_PORTS, diagnose_host
+            target = arguments.get("target")
+            ports = arguments.get("ports", None)
+            if ports is not None and len(ports) > MAX_DIAGNOSE_PORTS:
+                return _mcp_error_response(
+                    f"diagnose_host port list exceeds safety limit of {MAX_DIAGNOSE_PORTS} ports ({len(ports)} requested)."
+                )
+            check_http = bool(arguments.get("check_http", True))
+            check_ssl = bool(arguments.get("check_ssl", True))
+            ping_count = int(arguments.get("ping_count", 2))
+            timeout = float(arguments.get("timeout", 3.0))
+            res = diagnose_host(
+                target,
+                ports=ports,
+                check_http=check_http,
+                check_ssl=check_ssl,
+                ping_count=ping_count,
+                timeout=timeout,
+            )
             return _mcp_success_response(res)
 
         else:

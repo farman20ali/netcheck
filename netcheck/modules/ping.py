@@ -65,7 +65,7 @@ def ping_host(raw_target: str, count: int = 4, timeout: float = 2.0) -> Dict[str
             timeout=timeout * count + 2.0
         )
         duration_ms = (time.perf_counter() - start_time) * 1000.0
-        result["latency_ms"] = round(duration_ms, 2)
+        result["metadata"]["command_time_ms"] = round(duration_ms, 2)
 
         # Capture raw ping stdout and stderr
         result["metadata"]["ping_output"] = proc.stdout + (("\n" + proc.stderr) if proc.stderr else "")
@@ -105,6 +105,8 @@ def ping_host(raw_target: str, count: int = 4, timeout: float = 2.0) -> Dict[str
             else:
                 # Fallback to general estimation
                 result["metadata"]["avg_rtt_ms"] = round(duration_ms / count, 2)
+
+            result["latency_ms"] = result["metadata"]["avg_rtt_ms"]
         else:
             stderr_cleaned = proc.stderr.strip()
             result["error"] = f"Ping failed (exit code {proc.returncode})"

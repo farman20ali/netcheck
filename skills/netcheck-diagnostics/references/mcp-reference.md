@@ -57,6 +57,7 @@ Registered MCP tools:
 | `whois_lookup` | RDAP/WHOIS registrar lookup | `target` | -- |
 | `check_udp` | UDP probe check | `host`, `port` | `timeout` (3.0) |
 | `run_mtr` | MTR-style hop-by-hop latency and packet-loss | `host` | `count` (3), `max_hops` (30), `timeout` (2.0) |
+| `diagnose_host` | Combined DNS, ping, ports, HTTP, and SSL check | `target` | `ports` (int[]), `check_http` (true), `check_ssl` (true), `ping_count` (2), `timeout` (3.0) |
 
 ---
 

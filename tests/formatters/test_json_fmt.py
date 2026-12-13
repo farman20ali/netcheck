@@ -98,3 +98,9 @@ def test_json_mtr_format():
     assert out["target"] == "example.com"
     assert len(out["hops"]) == 1
     assert out["hops"][0]["ip"] == "192.168.1.1"
+
+
+def test_json_failed_tcp_batch_includes_latency_ms(failed_tcp_result):
+    out = json.loads(format_json([failed_tcp_result]))
+    assert "failures" in out
+    assert out["failures"][0]["latency_ms"] == 0.0

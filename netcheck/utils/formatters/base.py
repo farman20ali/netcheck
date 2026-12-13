@@ -76,6 +76,8 @@ def detect_result_type(res: Dict[str, Any]) -> str:
         return "whois"
     if "live_hosts" in meta or ("hosts" in meta and "total_hosts" in meta):
         return "discover"
+    if "checks" in meta and "summary" in meta:
+        return "diagnose"
     if "port" in meta and "valid_until" not in meta and "status_code" not in meta:
         return "tcp"
 

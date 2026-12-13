@@ -74,6 +74,7 @@ def _fmt_ports(res: Dict[str, Any]) -> str:
         "check_date": _now(), "type": "ports",
         "success": res.get("success", False),
         "error": res.get("error"),
+        "latency_ms": res.get("latency_ms"),
         "listening_ports": meta.get("listening_ports", []),
     }, indent=2)
 
@@ -85,6 +86,7 @@ def _fmt_scan(res: Dict[str, Any]) -> str:
         "target": res.get("target"),
         "success": res.get("success", False),
         "error": res.get("error"),
+        "latency_ms": res.get("latency_ms"),
         "ips": meta.get("ips", []),
         "open_ports": meta.get("open_ports", []),
         "closed_ports": meta.get("closed_ports", []),
@@ -99,6 +101,7 @@ def _fmt_traceroute(res: Dict[str, Any]) -> str:
         "target": res.get("target"),
         "success": res.get("success", False),
         "error": res.get("error"),
+        "latency_ms": res.get("latency_ms"),
         "hops": meta.get("hops", []),
     }, indent=2)
 
@@ -110,6 +113,7 @@ def _fmt_whois(res: Dict[str, Any]) -> str:
         "target": res.get("target"),
         "success": res.get("success", False),
         "error": res.get("error"),
+        "latency_ms": res.get("latency_ms"),
         "rdap_type": meta.get("type", ""),
         "rdap_source": meta.get("rdap_source", ""),
         "registrar": meta.get("registrar", ""),
@@ -152,10 +156,12 @@ def _fmt_tcp_batch(results: List[Dict[str, Any]]) -> str:
         ts = _now()
         if r.get("success", False):
             formatted.append({"status": "success", "host": host, "port": port,
-                               "method": r.get("metadata", {}).get("method", "socket"), "timestamp": ts})
+                               "method": r.get("metadata", {}).get("method", "socket"),
+                               "latency_ms": r.get("latency_ms"), "timestamp": ts})
         else:
             formatted.append({"status": "failed", "host": host, "port": port,
-                               "reason": r.get("error", "timeout") or "timeout", "timestamp": ts})
+                               "reason": r.get("error", "timeout") or "timeout",
+                               "latency_ms": r.get("latency_ms"), "timestamp": ts})
     if all_success and results:
         data = {"check_date": _now(), "results": formatted}
     elif all_fail and results:
@@ -203,6 +209,20 @@ def _fmt_discover(res: Dict[str, Any]) -> str:
     }, indent=2)
 
 
+def _fmt_diagnose(res: Dict[str, Any]) -> str:
+    meta = res.get("metadata", {})
+    return json.dumps({
+        "check_date": _now(), "type": "diagnose",
+        "target": res.get("target"),
+        "status": res.get("status"),
+        "success": res.get("success", False),
+        "error": res.get("error"),
+        "latency_ms": res.get("latency_ms"),
+        "ips": res.get("ips", meta.get("ips", [])),
+        **{k: v for k, v in meta.items() if k != "ips"},
+    }, indent=2)
+
+
 _SINGLE_DISPATCH = {
     "interfaces": _fmt_interfaces,
     "dns": _fmt_dns,
@@ -216,6 +236,7 @@ _SINGLE_DISPATCH = {
     "udp": _fmt_udp,
     "mtr": _fmt_mtr,
     "discover": _fmt_discover,
+    "diagnose": _fmt_diagnose,
 }
 
 

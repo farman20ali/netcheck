@@ -678,6 +678,40 @@ def _fmt_discover(res: Dict[str, Any], c: dict) -> str:
     return "\n".join(lines)
 
 
+def _fmt_diagnose(res: Dict[str, Any], c: dict) -> str:
+    meta = res.get("metadata", {})
+    summary = meta.get("summary", {})
+    target = res.get("target", "")
+    status = res.get("status", "FAILED")
+    latency = res.get("latency_ms")
+    lines = []
+    lines.append(f"Host Diagnostics for: {target}")
+    lines.append("━" * 55)
+    if status == "SUCCESS":
+        status_str = f"{c['green']}✅ SUCCESS{c['reset']}"
+    elif status == "PARTIAL":
+        status_str = f"{c['yellow']}⚠️  PARTIAL{c['reset']}"
+    else:
+        status_str = f"{c['red']}❌ FAILED{c['reset']}"
+    lines.append(f"  Overall:    {status_str}" + (f" ({latency}ms)" if latency is not None else ""))
+    ips = res.get("ips") or meta.get("ips", [])
+    if ips:
+        lines.append(f"  IPs:        {', '.join(ips)}")
+    lines.append(f"  DNS:        {'OK' if summary.get('dns_ok') else 'FAILED'}")
+    if summary.get("ping_ok") is not None:
+        lines.append(f"  Ping:       {'OK' if summary.get('ping_ok') else 'FAILED'}")
+    open_ports = summary.get("open_ports", [])
+    lines.append(f"  Open Ports: {', '.join(str(p) for p in open_ports) if open_ports else 'None'}")
+    if summary.get("http_status") is not None:
+        lines.append(f"  HTTP:       {summary.get('http_status')}")
+    if summary.get("ssl_valid") is not None:
+        lines.append(f"  SSL:        {'Valid' if summary.get('ssl_valid') else 'Invalid/Failed'}")
+    if res.get("error"):
+        lines.append(f"  Note:       {res['error']}")
+    lines.append("━" * 55)
+    return "\n".join(lines)
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
@@ -696,6 +730,7 @@ _SINGLE_DISPATCH = {
     "udp":        lambda res, c, v: _fmt_udp(res, c),
     "mtr":        lambda res, c, v: _fmt_mtr(res, c),
     "discover":   lambda res, c, v: _fmt_discover(res, c),
+    "diagnose":   lambda res, c, v: _fmt_diagnose(res, c),
 }
 
 
