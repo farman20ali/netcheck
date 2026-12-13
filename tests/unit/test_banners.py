@@ -6,6 +6,7 @@ from unittest.mock import patch
 from netcheck.utils.banners import (
     _probe_http,
     _probe_mysql,
+    _probe_postgres,
     _probe_read_greeting,
     _probe_redis,
     _probe_ssh,
@@ -96,3 +97,25 @@ def test_grab_banner_dispatcher(mock_sock_cls):
     res = grab_banner("127.0.0.1", 22, timeout=1.0)
     assert res["detected_service"] == "ssh"
     assert res["version"] == "OpenSSH_9.0"
+
+
+@patch("socket.socket")
+def test_probe_postgres_ssl_supported_and_not_supported(mock_sock_cls):
+    mock_sock = mock_sock_cls.return_value.__enter__.return_value
+    mock_sock.recv.return_value = b"S"
+
+    info = _probe_postgres("127.0.0.1", 5432, timeout=1.0)
+    assert info is not None
+    assert info["detected_service"] == "postgresql"
+    assert "SSL supported" in info["banner"]
+
+    mock_sock.recv.return_value = b"N"
+    res = grab_banner("127.0.0.1", 5432, timeout=1.0)
+    assert res["detected_service"] == "postgresql"
+    assert "SSL not supported" in res["banner"]
+
+
+def test_top_ports_includes_curated_registered_ports():
+    ports_500 = get_top_ports(500)
+    assert 6379 in ports_500
+    assert 27017 in ports_500

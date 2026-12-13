@@ -74,6 +74,8 @@ def detect_result_type(res: Dict[str, Any]) -> str:
         return "traceroute"
     if "rdap_source" in meta:
         return "whois"
+    if "live_hosts" in meta or ("hosts" in meta and "total_hosts" in meta):
+        return "discover"
     if "port" in meta and "valid_until" not in meta and "status_code" not in meta:
         return "tcp"
 

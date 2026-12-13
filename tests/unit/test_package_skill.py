@@ -287,7 +287,6 @@ def test_sync_version_skill_md(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     files_touched = [
         "netcheck/__init__.py",
         "pyproject.toml",
-        "netcheck/mcp/server.py",
         "packaging/windows/scoop/netcheck.json",
         "packaging/homebrew/netcheck.rb",
         "packaging/aur/PKGBUILD",
