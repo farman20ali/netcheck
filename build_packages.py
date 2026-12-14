@@ -472,7 +472,7 @@ def _build_win_installer_legacy(version: str) -> None:
     nsi_content = f"""
 !define PRODUCT_NAME "netcheck"
 !define PRODUCT_VERSION "{version}"
-!define PRODUCT_PUBLISHER "Network Tools Team"
+!define PRODUCT_PUBLISHER "Alien Hub"
 !define PRODUCT_WEB_SITE "https://github.com/farman20ali/netcheck"
 
 SetCompressor lzma
@@ -681,8 +681,8 @@ def _build_choco_package_legacy(version: str) -> None:
     <id>netcheck</id>
     <version>{version}</version>
     <title>NetCheck</title>
-    <authors>Network Tools Team</authors>
-    <owners>Network Tools Team</owners>
+    <authors>Alien Hub</authors>
+    <owners>Alien Hub</owners>
     <projectUrl>https://github.com/farman20ali/netcheck</projectUrl>
     <licenseUrl>https://github.com/farman20ali/netcheck/blob/main/LICENSE</licenseUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>

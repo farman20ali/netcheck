@@ -1,6 +1,6 @@
 # Network Connectivity Checker (`netcheck`)
 
-[![Version](https://img.shields.io/badge/version-2.5.0-blue.svg)](pyproject.toml)
+[![Version](https://img.shields.io/badge/version-3.0.0-blue.svg)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-GPL--3.0-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-linux%20%7C%20macos%20%7C%20windows-lightgrey.svg)](#)
 [![Python](https://img.shields.io/badge/python-3.8%2B-blue.svg)](#)
@@ -76,7 +76,7 @@ sudo snap connect netcheck:network-observe   # enables ping & interfaces
 
 ### Option 3: Debian package (`.deb`)
 ```bash
-sudo dpkg -i netcheck_2.5.0_amd64.deb
+sudo dpkg -i netcheck_3.0.0_amd64.deb
 ```
 
 ### Option 4: Chocolatey (Windows)
@@ -86,7 +86,7 @@ choco install netcheck
 
 ### Option 5: macOS `.pkg`
 ```bash
-sudo installer -pkg netcheck-2.5.0.pkg -target /
+sudo installer -pkg netcheck-3.0.0.pkg -target /
 ```
 
 ### Option 6: Linux installer (with shell completions + man page)
@@ -625,6 +625,8 @@ NetCheck adheres to deterministic, script-friendly POSIX exit code conventions:
 
 ---
 
-## 🛡️ License
+## 🛡️ License & Privacy
 
-Distributed under the **GNU General Public License v3 (GPL-3.0)**. See [`LICENSE`](LICENSE) for details.
+- **Publisher:** **Alien Hub** (maintained by Farman Ali, `@farman20ali`, `alienhub.dev@gmail.com`)
+- **License:** Distributed under the **GNU General Public License v3 (GPL-3.0)**. See [`LICENSE`](LICENSE) for details.
+- **Privacy Policy:** NetCheck collects zero telemetry and stores credentials locally in your OS credential store. See [`PRIVACY.md`](PRIVACY.md) for storage, fallback, transmission, retention, and deletion details.

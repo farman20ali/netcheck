@@ -5,6 +5,38 @@ All notable changes to netcheck will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2026-12-14
+
+### Added
+- **Native Port Intelligence (Phase 2)**:
+  - Tri-state port classification (`OPEN`, `CLOSED`, `FILTERED`) in `netcheck scan` / `scan_ports`.
+  - Empirical `-F` (top 100 ports) and `--top-ports <N>` (up to 1000 ports, prioritizing curated registered ports).
+  - Pure-Python banner grabbing (`-sV` / `--banner`) for HTTP/HTTPS, SSH, FTP, SMTP, Redis, MySQL, and PostgreSQL (`SSLRequest`), plus `--delay` rate-limiting.
+- **Subnet Discovery & Deep Diagnostics (Phase 3)**:
+  - `netcheck discover <CIDR|range>`: concurrent ICMP + TCP (22/80/443) host discovery sweep capped at 1024 hosts.
+  - HTTP timing waterfall (`dns_ms`, `connect_ms`, `tls_ms`, `ttfb_ms`) in `netcheck http` and `check_http_status`.
+  - Multi-resolver DNS propagation (`netcheck dns --propagate` / `netcheck dns-propagation`) across Google, Cloudflare, Quad9, and OpenDNS, plus reverse DNS (`netcheck dns --reverse` / `-r`).
+  - Exposed `check_udp`, `run_mtr`, and `diagnose_host` in the MCP server (14 tools total), plus `reverse`/`propagate` options on `dns_lookup` and `fast`/`top_ports`/`banner`/`delay` on `scan_ports`.
+- **Batch Host Diagnostics & Skill Installer (Phase 4)**:
+  - `netcheck diagnose <target>` and MCP `diagnose_host` to run DNS, ping, common ports, HTTP, and SSL checks in one round trip.
+  - `netcheck skill install --agent <claude|cursor|copilot|antigravity> [--scope project|user] [--dry-run] [--force]` convenience installer, with wheel bundling in `setup.py`.
+- **Privacy Policy & Packaging Alignment**:
+  - Added [`PRIVACY.md`](PRIVACY.md) documenting local storage, OS keyring & `.netcheck.env` fallback, outbound transmissions, retention, and `config purge` deletion.
+  - Reconciled publisher (`Alien Hub`) and copyright metadata across `LICENSE`, NSIS installer (`packaging/windows/netcheck.nsi`), and WinGet manifests (upgraded to schema `1.28.0` with `PrivacyUrl`).
+
+### Fixed
+- **Preset subcommand** (`netcheck preset`) wired and tested (Bug #1).
+- **Exit code 2 with JSON** (`EXIT_BAD_ARGS`) on invalid port specs and exceeded bounds across `tcp`, `scan`, and `diagnose` (Bug #2).
+- **Scan safety bounds** enforced (`<= 256` TCP checks in MCP, `<= 1000` scan ports, `<= 100` diagnose ports, `<= 1024` discover hosts) (Bug #3).
+- **Tri-state port status** separates firewall drops (`FILTERED`) from active rejections (`CLOSED`) (Bug #4).
+- **Unified CLI/MCP schema** (Bugs #5, #6, #7, #8, #9):
+  - `ping` `latency_ms` now reports parsed `avg_rtt_ms` (total command duration stored in `metadata.command_time_ms`).
+  - Failed CLI JSON outputs include `latency_ms`.
+  - `dns` / `dns_lookup` exposes top-level `ips` consistently in both CLI JSON and MCP.
+  - MCP sets `isError: true` on failed network checks as well as errors/bounds.
+  - Removed dead `netcheck/mcp/server.py` regex from `build_packages.py` `sync_version()`.
+- **Formatter parity**: Added `discover` and `diagnose` handlers across JSON, CSV, XML, and text formatters, plus `propagation`/`PTR` CSV & XML support and `filtered_ports`/banner rendering.
+
 ## [2.5.0] - 2026-10-10
 
 ### Added

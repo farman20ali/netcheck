@@ -5,7 +5,7 @@ license: GPL-3.0-only
 compatibility: Requires Python >=3.8 and netcheck/netcheckx CLI or NetCheck MCP server.
 metadata:
   project: netcheck
-  version: "2.5.0"
+  version: "3.0.0"
   repository: "https://github.com/farman20ali/netcheck"
 ---
 
