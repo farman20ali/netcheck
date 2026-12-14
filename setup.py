@@ -9,11 +9,13 @@ This file is intentionally minimal; all package metadata lives in pyproject.toml
 """
 
 import os
+import shutil
 import sys
 
 from setuptools import setup
-from setuptools.command.install import install
+from setuptools.command.build_py import build_py
 from setuptools.command.develop import develop
+from setuptools.command.install import install
 
 
 # ---------------------------------------------------------------------------
@@ -101,6 +103,29 @@ def _fix_path() -> None:
 # Custom install commands
 # ---------------------------------------------------------------------------
 
+class BuildPyWithSkill(build_py):
+    """Bundle skills/netcheck-diagnostics into built wheels without duplicating tracked files."""
+
+    def run(self):
+        super().run()
+        repo_root = os.path.dirname(os.path.abspath(__file__))
+        skill_src = os.path.join(repo_root, "skills", "netcheck-diagnostics")
+        if os.path.isdir(skill_src):
+            skill_dst = os.path.join(
+                self.build_lib, "netcheck", "data", "skill", "netcheck-diagnostics"
+            )
+            if os.path.exists(skill_dst):
+                shutil.rmtree(skill_dst)
+            shutil.copytree(
+                skill_src,
+                skill_dst,
+                ignore=shutil.ignore_patterns("__pycache__", ".DS_Store", "*.pyc"),
+            )
+            license_src = os.path.join(repo_root, "LICENSE")
+            if os.path.isfile(license_src):
+                shutil.copy2(license_src, os.path.join(skill_dst, "LICENSE"))
+
+
 class PostInstall(install):
     def run(self):
         super().run()
@@ -119,6 +144,7 @@ class PostDevelop(develop):
 
 setup(
     cmdclass={
+        "build_py": BuildPyWithSkill,
         "install": PostInstall,
         "develop": PostDevelop,
     },

@@ -130,6 +130,11 @@ SUBCOMMANDS (v{__version__}):
     mcp install                 Print Claude Desktop config snippet
     mcp status                  Test MCP server health
 
+    skill install               Install AI agent skill (claude, cursor, copilot, antigravity)
+      --agent <name>              Target agent: claude, cursor, copilot, antigravity
+      --scope <project|user>      Install in project or user home directory (default: project)
+    skill list                  List supported agents and skill installation paths
+
     config [action]             Manage configuration (init, show, path, set-password, clear-password)
 
     serve <hosts_file>          Continuous monitoring loop
@@ -212,6 +217,7 @@ EXAMPLES:
     {cmd_name} config init
     {cmd_name} config set-password slack
     {cmd_name} config show
+    {cmd_name} skill install --agent claude
 
     # Local info
     {cmd_name} --my-ip

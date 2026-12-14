@@ -4,7 +4,7 @@
 [![License](https://img.shields.io/badge/license-GPL--3.0-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-linux%20%7C%20macos%20%7C%20windows-lightgrey.svg)](#)
 [![Python](https://img.shields.io/badge/python-3.8%2B-blue.svg)](#)
-[![Tests](https://img.shields.io/badge/tests-310%20passed-brightgreen.svg)](#)
+[![Tests](https://img.shields.io/badge/tests-444%2B%20passed-brightgreen.svg)](#)
 
 A premium, cross-platform, production-grade **Network Intelligence Engine & CLI** written in pure Python 3. Zero external dependencies. High-concurrency diagnostics, structured output (JSON/CSV/XML), watch/loop mode, shell completions, man page, and an integrated **Model Context Protocol (MCP) Server** for AI assistants.
 
@@ -14,7 +14,7 @@ A premium, cross-platform, production-grade **Network Intelligence Engine & CLI*
 
 - **Zero-Dependency Core** — Built entirely on the Python standard library. No `pip install` needed to run.
 - **Cross-Platform** — Native support for Linux, macOS, and Windows with consistent terminal output.
-- **11 Subcommands** — Modular `tcp`, `dns`, `http`, `ssl`, `ping`, `interfaces`, `traceroute`, `scan`, `whois`, `udp`, `mtr`.
+- **Rich Subcommands** — Modular `tcp`, `dns`, `dns-propagation`, `http`, `ssl`, `ping`, `interfaces`, `ports`, `traceroute`, `scan`, `whois`, `udp`, `mtr`, `discover`, `diagnose`, `preset`, `skill`, `mcp`, `config`, `serve`.
 - **Built-in Presets** — Quick batch checks of cloud endpoints (`aws`, `gcp`, `azure`, `cloudflare`, `github`, etc.).
 - **Watch Mode** — Any subcommand loops with `--watch` and configurable `--interval`.
 - **Structured Output** — Every check returns `--format text|json|csv|xml`.
@@ -113,18 +113,22 @@ python3 -m netcheck --help
 | Subcommand | Description | Example |
 |---|---|---|
 | `tcp` | TCP port reachability (ranges, CIDR, IP ranges) | `netcheck tcp google.com 80,443` |
-| `dns` | DNS A/AAAA resolution + CNAME aliases | `netcheck dns github.com` |
-| `http` | HTTP/HTTPS status, size, latency, redirects | `netcheck http https://google.com` |
+| `dns` | DNS A/AAAA resolution, reverse PTR (`-r`), propagation (`--propagate`) | `netcheck dns github.com` |
+| `dns-propagation` | Check DNS consistency across Google, Cloudflare, Quad9, OpenDNS | `netcheck dns-propagation example.com` |
+| `http` | HTTP/HTTPS status, headers, latency & timing waterfall | `netcheck http https://google.com` |
 | `ssl` | SSL certificate + TLS version/cipher/fingerprint | `netcheck ssl google.com -V` |
 | `ping` | ICMP ping with min/avg/max RTT stats; IP ranges run concurrently | `netcheck ping 8.8.8.8` |
 | `interfaces` | Active network interfaces + optional public IP (`--public`) | `netcheck interfaces --all --public` |
 | `ports` | Local listening sockets with process/PID (Docker-aware) | `netcheck ports -f json` |
 | `traceroute` | Hop-by-hop network path trace | `netcheck traceroute 8.8.8.8 -m 20` |
-| `scan` | Concurrent TCP port scanner with service names | `netcheck scan 192.168.1.1 --ports 1-1024` |
+| `scan` | Concurrent TCP scanner (`OPEN`/`CLOSED`/`FILTERED`, `-F`, `--top-ports`, `-sV`) | `netcheck scan 192.168.1.1 -F -sV` |
+| `discover` | Concurrent subnet host discovery (ICMP + TCP 22/80/443 fallback) | `netcheck discover 192.168.1.0/24` |
+| `diagnose` | One-call host check (DNS, ping, common ports, HTTP, SSL) | `netcheck diagnose example.com` |
 | `whois` | RDAP/WHOIS domain or IP registration lookup | `netcheck whois google.com` |
 | `udp` | UDP stateless port checker (interprets ICMP unreachable as CLOSED) | `netcheck udp 8.8.8.8 53` |
 | `mtr` | MTR-style combined ping + traceroute latency trace | `netcheck mtr google.com` |
 | `preset` | Expand a preconfigured list of hosts to check | `netcheck preset aws` |
+| `skill` | Install or inspect the AI agent diagnostics skill | `netcheck skill install --agent claude` |
 
 ### Watch Mode
 
@@ -269,20 +273,45 @@ python3 -m netcheck.mcp.server
 }
 ```
 
-**Exposed MCP tools (v2.2.0):**
+**Exposed MCP tools (14 tools):**
 
 | Tool | Description |
 |---|---|
-| `check_tcp_connectivity` | TCP port reachability |
-| `dns_lookup` | DNS A/AAAA resolution |
-| `check_http_status` | HTTP response check |
+| `check_tcp_connectivity` | TCP port reachability (accepts ranges/CIDRs, max 256 checks) |
+| `dns_lookup` | DNS A/AAAA resolution, reverse PTR, and multi-resolver propagation |
+| `check_http_status` | HTTP response check with DNS/connect/TLS/TTFB waterfall timings |
 | `check_ssl_certificate` | SSL certificate validation |
 | `ping_host` | ICMP ping |
 | `get_network_interfaces` | List local interfaces |
+| `get_listening_ports` | List local listening sockets |
 | `get_public_ip` | Get public IP |
 | `traceroute` | Trace network path |
-| `scan_ports` | TCP port scanner |
+| `scan_ports` | Tri-state TCP port scanner (`fast`, `top_ports`, `banner`, `delay`) |
 | `whois_lookup` | Domain/IP registration |
+| `check_udp` | UDP port probe |
+| `run_mtr` | MTR-style hop-by-hop latency and packet loss |
+| `diagnose_host` | Combined DNS, ping, common ports, HTTP, and SSL check in one call |
+
+---
+
+## 🧠 Use with AI Agents
+
+NetCheck ships a vendor-neutral Agent Skill ([`skills/netcheck-diagnostics`](skills/netcheck-diagnostics/SKILL.md)) with diagnostic workflows, output schemas, and safety guardrails for AI coding agents.
+
+```bash
+# Install the skill into your project or user directory
+netcheck skill install --agent claude        # Claude Code (.claude/skills/)
+netcheck skill install --agent cursor        # Cursor (.cursor/skills/)
+netcheck skill install --agent copilot       # GitHub Copilot (.github/skills/)
+netcheck skill install --agent antigravity   # Antigravity (.agents/skills/)
+
+# Install globally for your user profile
+netcheck skill install --agent claude --scope user
+
+# Print MCP config snippet or check MCP health
+netcheck mcp install
+netcheck mcp status
+```
 
 ---
 
@@ -557,18 +586,19 @@ netcheck/
 ├── netcheck/                  ← Python package
 │   ├── __init__.py            ← version string
 │   ├── __main__.py            ← python3 -m netcheck entry point
-│   ├── cli.py                 ← CLI argument parsing & dispatch
-│   ├── mcp/                   ← MCP server + tool definitions
-│   ├── modules/               ← dns, tcp, http, ssl, ping, interfaces,
-│   │                             traceroute, port_scanner, whois
-│   └── utils/                 ← formatters, retry, concurrency, services
+│   ├── cli/                   ← CLI argument parsing, subcommands & skill installer
+│   ├── mcp/                   ← MCP server + 14 tool definitions
+│   ├── modules/               ← dns, tcp, http, ssl, ping, interfaces, discover,
+│   │                             diagnose, traceroute, port_scanner, whois, udp, mtr
+│   └── utils/                 ← formatters, banners, retry, threads, services
+├── skills/                    ← AI agent diagnostics skill & reference captures
 ├── packaging/                 ← Platform packaging templates
 │   ├── chocolatey/
 │   ├── linux/                 ← install.sh, netcheck.1, bash/zsh completions
 │   ├── macos/
 │   ├── snap/
 │   └── windows/
-├── tests/                     ← pytest test suite (305 tests)
+├── tests/                     ← pytest test suite (440+ tests)
 ├── docs/                      ← Guides and release notes
 ├── .github/workflows/         ← CI (ci.yml) + Release (release.yml)
 ├── build_packages.py          ← Build orchestration script
