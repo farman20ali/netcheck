@@ -537,6 +537,12 @@ def _run_mcp(sub_args: List[str]) -> None:
         sys.exit(EXIT_BAD_ARGS)
 
 
+def _run_skill(sub_args: List[str]) -> None:
+    """Handle: netcheck skill [install|path|list]"""
+    from netcheck.cli.skill_cmd import run_skill_command
+    run_skill_command(sub_args)
+
+
 def _run_config(sub_args: List[str]) -> None:
     """Handle: netcheck config [init|edit|show|path|set-password|clear-password]"""
     from netcheck.utils.config import NetCheckConfig
@@ -714,7 +720,7 @@ def _run_diagnose(args) -> bool:
 SUBCOMMANDS = frozenset({
     "tcp", "dns", "http", "ssl", "ping",
     "interfaces", "ports", "traceroute", "scan", "whois", "mcp", "config", "serve",
-    "udp", "mtr", "preset", "discover", "dns-propagation", "diagnose",
+    "udp", "mtr", "preset", "discover", "dns-propagation", "diagnose", "skill",
 })
 
 
@@ -729,12 +735,15 @@ def handle_subcommands(
     Parse sub_args for the given subcommand, execute once or in watch loop.
     Calls sys.exit() with the correct exit code.
     """
-    # MCP and config don't follow the watch/format pattern
+    # MCP, config, and skill don't follow the watch/format pattern
     if subcommand == "mcp":
         _run_mcp(sub_args)
         return
     if subcommand == "config":
         _run_config(sub_args)
+        return
+    if subcommand == "skill":
+        _run_skill(sub_args)
         return
 
     base = make_base_parser(

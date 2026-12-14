@@ -4,30 +4,30 @@ Oct 2026 · Project Roadmap
 
 ## Where things stand
 
-The core executor, safe interrupt handling, Phase 1 bugfixes, Phase 2 native port intelligence, and Phase 3 deep diagnostics (host discovery, HTTP waterfall timing, DNS propagation/PTR, and MCP UDP/MTR tools) are implemented; the full test suite passes 423 tests (1 skipped).
+The core executor, safe interrupt handling, Phase 1 bugfixes, Phase 2 native port intelligence, Phase 3 deep diagnostics, unified CLI/MCP schema, `diagnose_host`, and `netcheck skill install` are implemented; the test suite passes 448 tests (1 skipped).
 
 | Area | Status | Evidence |
 | --- | --- | --- |
 | Graceful Ctrl+C Interrupts | **Done** | `DaemonThreadPoolExecutor` and `cleanup_thread_queues` eliminate hangs |
-| Phase 1 Bugfixes (1, 2, 3, 4, 8) | **Done** | Preset CLI, Exit code 2, scan bounds, tri-state ports, MCP `isError` |
-| Phase 2 Port Intelligence | **Done** | Top 100/1000 ports, banner grabbing (`-sV`), rate-limiting (`--delay`) |
+| Phase 1 Bugfixes (1, 2, 3, 4, 8, 9) | **Done** | Preset CLI, Exit code 2 JSON, scan bounds, tri-state ports, MCP `isError`, `sync_version()` cleaned |
+| Phase 2 Port Intelligence | **Done** | Top 100/1000 ports, banner grabbing (`-sV` incl. Postgres), rate-limiting (`--delay`) |
 | Phase 3 Subnet Discovery & Deep Diagnostics | **Done** | `discover`, HTTP waterfall, DNS propagation & PTR, MCP `check_udp` & `run_mtr` |
-| Skill content (SKILL.md, two references) | Done | 182-line SKILL.md; 13 registered MCP tools with parity tests |
-| Tests | Done locally | **423 passed, 1 skipped** |
-| Reproducible ZIP | Done, one OS only | sha256 `8244ae71…cbaf` on Windows |
+| Phase 4 Schema, `diagnose_host`, Skill Installer & Docs | **Done** | Unified `latency_ms`/`ips`, `diagnose_host`, `netcheck skill install`, live captures, updated `README.md` |
+| Skill content (SKILL.md, two references) | **Done** | 14 registered MCP tools with parity tests & verified loopback captures |
+| Tests | Done locally | **448 passed, 1 skipped** |
+| Reproducible ZIP | Done, one OS only | sha256 `47c197d1…7bea3` on Windows |
 | Release job `package-skill` | Written, never run | Runs only on a `v*` tag |
 | Python 3.8 support | Target-ready | Code written to standard Python 3.8 syntax; CI runs matrix |
 | Linux/macOS error strings | Unverified | All captures are Windows loopback |
-| Agent re-test on 2.5.0 | Not done | README still says 2.4.0 |
+| Agent re-test on 3.0.0 | Not done | Ready for clean-install validation before tagging `v3.0.0` |
 | Agensi listing | Not started | Terms and security page unread |
 
-## Next Up: Phase 4 (Agent & MCP Parity, Release v3.0)
+## Next Up: Release v3.0.0 & Phase 5 (Nmap Execution Layer, v3.1.0+)
 
-With Phases 1, 2, and 3 completed, the immediate next focus is:
-1. **Unified Result Schema**: Align schema across CLI and MCP (`latency_ms`, `ips`, `metadata`).
-2. **Batch Diagnostic Tool**: Add `diagnose_host` tool for comprehensive host checks in one call.
-3. **Skill & Doc Updates**: Capture live payloads for all tools, update references.
-4. **Convenience Installer**: `netcheck skill install --agent [claude|cursor|copilot]`.
+With Phase 4 engineering tasks complete, the immediate next focus is:
+1. **Cross-OS CI & Clean-Install Validation**: Verify Python 3.8–3.12 CI matrix, cross-OS skill ZIP sha256, and end-to-end agent test.
+2. **Release `v3.0.0`**: Run `--sync-version 3.0.0`, write `RELEASE_NOTES_V3.0.0.md`, tag `v3.0.0`, and submit skill ZIP to Agensi.
+3. **Phase 5 (`v3.1.0+`)**: Optional Nmap execution layer (`--engine [native|nmap|auto]`, `--deep`).
 
 ## Known bugs and drift
 
@@ -40,13 +40,13 @@ Nine items found while testing; file each as a GitHub issue. Severity is my judg
 | 2 | Invalid port exits 1 with no JSON; README says exit 2 | Medium | CLI `tcp` | **Fixed** (exits 2 `EXIT_BAD_ARGS` with JSON support) |
 | 3 | Port and host ranges are unbounded in MCP `scan_ports` and CLI `scan` | High (safety) | MCP, CLI | **Fixed** (bounded <=1000 ports and <=256 hosts) |
 | 4 | A 1 s timeout reports "timed out" for a refused port; 3 s reports refused | Medium | Windows | **Fixed** (Tri-State `OPEN`/`CLOSED`/`FILTERED` handling) |
-| 5 | `ping` `latency_ms` is total command time, not round-trip time | Medium | CLI, MCP | Pending (Phase 4) |
-| 6 | Failed MCP results include `latency_ms`; failed CLI JSON does not | Low | Schema consistency | Pending (Phase 4) |
-| 7 | `dns` returns `ips` top level in the CLI but `metadata.ips` in MCP | Low | Schema consistency | Pending (Phase 4) |
+| 5 | `ping` `latency_ms` is total command time, not round-trip time | Medium | CLI, MCP | **Fixed** (`latency_ms` = `avg_rtt_ms`; `command_time_ms` in metadata) |
+| 6 | Failed MCP results include `latency_ms`; failed CLI JSON does not | Low | Schema consistency | **Fixed** (`latency_ms` included across CLI JSON formatters) |
+| 7 | `dns` returns `ips` top level in the CLI but `metadata.ips` in MCP | Low | Schema consistency | **Fixed** (`ips` exposed at top level in both CLI JSON and MCP) |
 | 8 | MCP failures never set `isError`; only unknown tool names do | Medium | MCP | **Fixed** (sets `isError: true` on check failures) |
-| 9 | A stale `netcheck` binary on PATH shadows the checkout (reported 2.4.0 vs 2.5.0); the `server.py` entry in `sync_version()` is dead code | Low | Dev setup | Pending |
+| 9 | A stale `netcheck` binary on PATH shadows the checkout (reported 2.4.0 vs 2.5.0); the `server.py` entry in `sync_version()` is dead code | Low | Dev setup | **Fixed** (dead `server.py` entry removed from `sync_version()`) |
 
-Items 5 to 7 will be addressed in Phase 4 (Unified Schema).
+Items 0 to 9 are resolved.
 
 ## Gaps in MCP and skill coverage
 
@@ -240,14 +240,14 @@ flowchart TD
 
 ### Phase 4: Agent & MCP Parity, Release (Target: v3.0.0)
 - **Unified Schema & Batch Tool**:
-  - Unify result schema across CLI and MCP (`latency_ms`, `ips`, `metadata`).
-  - Add `diagnose_host` batch MCP tool (pings, checks DNS, probes common ports, tests HTTP/SSL in one round trip).
+  - [x] Unify result schema across CLI and MCP (`latency_ms`, `ips`, `metadata`).
+  - [x] Add `diagnose_host` batch MCP tool (and `netcheck diagnose` CLI subcommand).
 - **Agent Skill & Doc Parity**:
-  - Add captures for all new tools to `mcp-reference.md` and `cli-reference.md`.
-  - Update `SKILL.md` with rules for banner grabbing and host sweeps.
-  - Add `netcheck skill install --agent [claude|cursor|copilot]` convenience installer.
+  - [x] Add captures for new tools to `mcp-reference.md` and `cli-reference.md`.
+  - [x] Update `SKILL.md` and `README.md` with new tools, schema notes, and AI agent setup.
+  - [x] Add `netcheck skill install --agent [claude|cursor|copilot|antigravity]` convenience installer.
 - **Release**:
-  - Tag `v3.0.0`, publish packages to PyPI, Homebrew, Snap, Deb, and Chocolatey, and list the verified skill ZIP on Agensi.
+  - [ ] Tag `v3.0.0`, publish packages to PyPI, Homebrew, Snap, Deb, and Chocolatey, and list the verified skill ZIP on Agensi.
 - **Gate**: Full CI green, release workflow succeeds, agent passes all diagnostic evaluation scenarios.
 
 ---
