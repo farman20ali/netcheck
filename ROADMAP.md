@@ -247,7 +247,8 @@ flowchart TD
   - [x] Update `SKILL.md` and `README.md` with new tools, schema notes, and AI agent setup.
   - [x] Add `netcheck skill install --agent [claude|cursor|copilot|antigravity]` convenience installer.
 - **Release**:
-  - [ ] Tag `v3.0.0`, publish packages to PyPI, Homebrew, Snap, Deb, and Chocolatey, and list the verified skill ZIP on Agensi.
+  - [x] Sync version to `3.0.0`, update `CHANGELOG.md`, `RELEASE_NOTES_V3.0.0.md`, `PRIVACY.md`, and WinGet `1.28.0` manifests.
+  - [ ] Tag `v3.0.0`, publish packages to PyPI, Homebrew, Snap, Deb, Winget, and Chocolatey, and list the verified skill ZIP on Agensi.
 - **Gate**: Full CI green, release workflow succeeds, agent passes all diagnostic evaluation scenarios.
 
 ---

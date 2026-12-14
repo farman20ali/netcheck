@@ -3,7 +3,7 @@
   "displayName": "NetCheck",
   "publisher": "farman20ali",
   "description": "Network diagnostics: TCP, DNS, HTTP, SSL, ping, traceroute, WHOIS — all inside VSCode via the NetCheck MCP server.",
-  "version": "2.5.0",
+  "version": "3.0.0",
   "icon": "images/icon.png",
   "repository": {
     "type": "git",

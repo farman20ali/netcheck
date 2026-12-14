@@ -1,0 +1,4 @@
+include LICENSE
+include README.md
+include PRIVACY.md
+recursive-include skills/netcheck-diagnostics *.md
