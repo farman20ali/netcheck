@@ -3,11 +3,11 @@
     "version": "3.0.0",
     "description": "Comprehensive network connectivity checker (ping, TCP, UDP, HTTP, SSL, DNS, traceroute, MTR, port scan, WHOIS, Prometheus, alerting).",
     "homepage": "https://github.com/farman20ali/netcheck",
-    "license": "MIT",
+    "license": "GPL-3.0-only",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/farman20ali/netcheck/releases/download/v3.0.0/netcheck-3.0.0-win-x64.zip",
-            "hash": "sha256:PLACEHOLDER_HASH_WIN64"
+            "url": "https://github.com/farman20ali/netcheck/releases/download/v3.0.0/netcheck.exe",
+            "hash": "sha256:0f238864e85c80b7e905bc8ccd8afef5bccc1d973a6a3eba5fae06332bfca6b0"
         }
     },
     "bin": "netcheck.exe",
@@ -23,7 +23,7 @@
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/farman20ali/netcheck/releases/download/v3.0.0/netcheck-3.0.0-win-x64.zip"
+                "url": "https://github.com/farman20ali/netcheck/releases/download/v$version/netcheck.exe"
             }
         }
     }

@@ -15,9 +15,9 @@ The core executor, safe interrupt handling, Phase 1 bugfixes, Phase 2 native por
 | Phase 4 Schema, `diagnose_host`, Skill Installer & Docs | **Done** | Unified `latency_ms`/`ips`, `diagnose_host`, `netcheck skill install`, live captures, updated `README.md` |
 | Skill content (SKILL.md, two references) | **Done** | 14 registered MCP tools with parity tests & verified loopback captures |
 | Tests | Done locally | **448 passed, 1 skipped** |
-| Reproducible ZIP | Done, one OS only | sha256 `47c197d1…7bea3` on Windows |
-| Release job `package-skill` | Written, never run | Runs only on a `v*` tag |
-| Python 3.8 support | Target-ready | Code written to standard Python 3.8 syntax; CI runs matrix |
+| Reproducible ZIP | **Done (cross-OS)** | sha256 `9164851c…901c` identical on Windows and Ubuntu CI |
+| Release job `package-skill` | **Done** | Ran on `v3.0.0`; attached `netcheck-diagnostics-3.0.0.zip` |
+| Python 3.8 support | **Done** | CI runs 3.10–3.13 + `uv` matrix for 3.8/3.9 |
 | Linux/macOS error strings | Unverified | All captures are Windows loopback |
 | Agent re-test on 3.0.0 | Not done | Ready for clean-install validation before tagging `v3.0.0` |
 | Agensi listing | Not started | Terms and security page unread |

@@ -11,7 +11,7 @@ makedepends=('python-build' 'python-installer' 'python-wheel')
 provides=('netcheck')
 conflicts=()
 source=("https://files.pythonhosted.org/packages/source/n/netcheckx/netcheckx-${pkgver}.tar.gz")
-sha256sums=('6d7f023d8c1c4e7a85854728562325c7e145e69e2c65a7e58c0c4e7a8585472a')
+sha256sums=('4d067ea81feb9e68d279aaf1571b3c00cb5ec1de651f29b12c3ee0b33d105f4b')
 
 build() {
     cd "netcheckx-${pkgver}"
