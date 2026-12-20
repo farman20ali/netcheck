@@ -123,3 +123,19 @@ def test_handle_subcommands_diagnose_bad_ports_json(capsys):
     out = json.loads(capsys.readouterr().out)
     assert out["success"] is False
     assert "Invalid ports" in out["error"]
+
+
+@patch("netcheck.modules.discover.discover_hosts", side_effect=BrokenPipeError)
+def test_handle_subcommands_broken_pipe_exits_zero(mock_discover):
+    with pytest.raises(SystemExit) as exc:
+        handle_subcommands("discover", ["192.168.0.1/24"])
+    assert exc.value.code == 0
+
+
+@patch("netcheck.modules.discover.discover_hosts", side_effect=KeyboardInterrupt)
+def test_handle_subcommands_keyboard_interrupt_exits_130(mock_discover, capsys):
+    from netcheck.cli.exitcodes import EXIT_INTERRUPT
+    with pytest.raises(SystemExit) as exc:
+        handle_subcommands("discover", ["192.168.0.1/24"])
+    assert exc.value.code == EXIT_INTERRUPT
+    assert "Interrupted." in capsys.readouterr().err

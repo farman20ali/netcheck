@@ -32,9 +32,15 @@ Section "Install"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCT_NAME}" "URLInfoAbout"    "${PRODUCT_WEB_SITE}"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCT_NAME}" "DisplayIcon"     "$INSTDIR\icon.ico"
 
-    ; Add to system PATH (using registry)
-    ReadRegStr $0 HKLM "SYSTEM\CurrentControlSet\Control\Session Manager\Environment" "Path"
-    WriteRegExpandStr HKLM "SYSTEM\CurrentControlSet\Control\Session Manager\Environment" "Path" "$0;$INSTDIR"
+    ; Safely add $INSTDIR to System PATH via PowerShell + .NET Registry API.
+    ; Avoids NSIS's 1024-byte ReadRegStr limit that truncates long PATHs to "" and wipes them.
+    InitPluginsDir
+    SetOutPath "$PLUGINSDIR"
+    File "{repo_root}\packaging\windows\update_path.ps1"
+    System::Call 'Kernel32::SetEnvironmentVariable(t "NETCHECK_INSTDIR", t "$INSTDIR")'
+    nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\update_path.ps1" -Action add'
+    Pop $0
+    SetOutPath "$INSTDIR"
     
     ; Broadcast environment change so PATH is picked up without rebooting
     ; HWND_BROADCAST=65535, WM_SETTINGCHANGE=0x001A, wParam=0, lParam="Environment"
@@ -42,6 +48,16 @@ Section "Install"
 SectionEnd
 
 Section "Uninstall"
+    ; Remove $INSTDIR from System PATH before deleting files
+    InitPluginsDir
+    SetOutPath "$PLUGINSDIR"
+    File "{repo_root}\packaging\windows\update_path.ps1"
+    System::Call 'Kernel32::SetEnvironmentVariable(t "NETCHECK_INSTDIR", t "$INSTDIR")'
+    nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\update_path.ps1" -Action remove'
+    Pop $0
+    SetOutPath "$TEMP"
+    SendMessage 65535 26 0 "STR:Environment" /TIMEOUT=5000
+
     Delete "$INSTDIR\netcheck.exe"
     Delete "$INSTDIR\icon.ico"
     Delete "$INSTDIR\uninstall.exe"
