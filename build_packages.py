@@ -497,12 +497,17 @@ Section "Install"
     WriteRegStr HKLM "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${{PRODUCT_NAME}}" "Publisher" "${{PRODUCT_PUBLISHER}}"
     WriteRegStr HKLM "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${{PRODUCT_NAME}}" "URLInfoAbout" "${{PRODUCT_WEB_SITE}}"
 
-    # Add to system PATH (using registry)
-    ReadRegStr $0 HKLM "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment" "Path"
-    WriteRegExpandStr HKLM "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment" "Path" "$0;$INSTDIR"
-    
+    # Safely add to system PATH without NSIS's 1024-byte ReadRegStr truncation bug
+    InitPluginsDir
+    SetOutPath "$PLUGINSDIR"
+    File "{str(REPO_ROOT / 'packaging' / 'windows' / 'update_path.ps1')}"
+    System::Call 'Kernel32::SetEnvironmentVariable(t "NETCHECK_INSTDIR", t "$INSTDIR")'
+    nsExec::ExecToLog '"$SYSDIR\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\\update_path.ps1" -Action add'
+    Pop $0
+    SetOutPath "$INSTDIR"
+
     # Broadcast environment change (WM_SETTINGCHANGE)
-    SendMessage 0x001A 0 0 /TIMEOUT=5000
+    SendMessage 65535 26 0 "STR:Environment" /TIMEOUT=5000
 SectionEnd
 
 Section "Uninstall"

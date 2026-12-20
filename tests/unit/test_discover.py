@@ -91,3 +91,14 @@ class TestDiscoverHosts:
         assert res["metadata"]["live_hosts"] == 1
         assert len(res["metadata"]["hosts"]) == 1
         assert res["metadata"]["hosts"][0]["ip"] == "192.168.1.1"
+
+    @patch("netcheck.modules.discover.cleanup_thread_queues")
+    @patch("netcheck.modules.discover.as_completed", side_effect=KeyboardInterrupt)
+    @patch("netcheck.modules.discover._probe_host")
+    def test_discover_hosts_keyboard_interrupt(self, mock_probe, mock_as_completed, mock_cleanup):
+        import time
+
+        mock_probe.side_effect = lambda ip, timeout: time.sleep(0.5)
+        with pytest.raises(KeyboardInterrupt):
+            discover_hosts("192.168.1.1-3", timeout=0.5, max_workers=2)
+        mock_cleanup.assert_called_once()

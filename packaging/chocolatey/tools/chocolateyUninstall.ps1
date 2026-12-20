@@ -15,9 +15,10 @@ foreach ($key in $uninstallKeys) {
     if (Test-Path $key) {
         $uninstallString = (Get-ItemProperty $key).UninstallString
         if ($uninstallString) {
-            Write-Host "Found uninstaller at: $uninstallString"
+            $uninstallPath = $uninstallString.Trim().Trim('"')
+            Write-Host "Found uninstaller at: $uninstallPath"
             # Run uninstaller with /S for silent mode (NSIS convention)
-            Start-Process -FilePath $uninstallString -ArgumentList "/S" -Wait
+            Start-Process -FilePath $uninstallPath -ArgumentList "/S" -Wait
             Write-Host "Uninstaller completed"
             break
         }

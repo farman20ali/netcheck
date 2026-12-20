@@ -832,6 +832,8 @@ def handle_subcommands(
             sys.stderr.write("\nInterrupted.\n")
             sys.stderr.flush()
             sys.exit(EXIT_INTERRUPT)
+        except BrokenPipeError:
+            sys.exit(EXIT_OK)
         except Exception as exc:
             print(f"Unexpected error: {exc}", file=sys.stderr)
             sys.exit(EXIT_ERROR)

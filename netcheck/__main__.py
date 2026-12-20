@@ -8,7 +8,36 @@ if __name__ == "__main__" and not __package__:
         sys.path.insert(0, parent_dir)
     __package__ = "netcheck"
 
-from netcheck.cli import main
+def _run() -> None:
+    try:
+        from netcheck.cli import main
+
+        main()
+    except KeyboardInterrupt:
+        try:
+            from netcheck.utils.threads import cleanup_thread_queues
+
+            cleanup_thread_queues()
+        except Exception:
+            pass
+        try:
+            sys.stderr.write("\nInterrupted.\n")
+            sys.stderr.flush()
+        except Exception:
+            pass
+        sys.exit(130)
+    except BrokenPipeError:
+        sys.exit(0)
+    except SystemExit:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        try:
+            sys.stderr.write(f"netcheck: unexpected error: {exc}\n")
+            sys.stderr.flush()
+        except Exception:
+            pass
+        sys.exit(3)
+
 
 if __name__ == "__main__":
-    main()
+    _run()

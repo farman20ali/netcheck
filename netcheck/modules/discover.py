@@ -38,6 +38,7 @@ import platform
 import socket
 import subprocess
 import time
+from concurrent.futures import as_completed
 from typing import Any, Dict, List, Optional
 
 from netcheck.utils.threads import DaemonThreadPoolExecutor, cleanup_thread_queues
@@ -85,15 +86,18 @@ def discover_hosts(
     results: List[Dict[str, Any]] = []
 
     with DaemonThreadPoolExecutor(max_workers=min(max_workers, len(host_list))) as pool:
-        futs = {pool.submit(_probe_host, ip, timeout): ip for ip in host_list}
+        futs = {}
         try:
-            for fut in futs:
+            futs = {pool.submit(_probe_host, ip, timeout): ip for ip in host_list}
+            for fut in as_completed(futs):
                 try:
-                    results.append(fut.result(timeout=timeout + 2.0))
+                    results.append(fut.result())
                 except Exception:
                     ip = futs[fut]
                     results.append({"ip": ip, "status": "DOWN", "method": None, "latency_ms": None, "hostname": None})
         except KeyboardInterrupt:
+            for f in futs:
+                f.cancel()
             cleanup_thread_queues()
             raise
 
