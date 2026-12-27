@@ -5,6 +5,19 @@ All notable changes to netcheck will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.1] - 2026-12-27
+
+### Fixed
+- **Chocolatey & Windows NSIS Installer System `PATH` Deletion**:
+  - Replaced NSIS `ReadRegStr`/`WriteRegExpandStr` (which truncated System `PATH` values longer than 1024 bytes to empty string, wiping Windows System `PATH`) with [`packaging/windows/update_path.ps1`](packaging/windows/update_path.ps1) using `[Microsoft.Win32.Registry]::LocalMachine` with `DoNotExpandEnvironmentNames` and `RegistryValueKind.ExpandString`.
+  - Added deduplication on install, clean `PATH` removal on uninstall, and updated `build_packages.py`'s legacy NSIS template to match.
+  - Updated Chocolatey uninstall script ([`packaging/chocolatey/tools/chocolateyUninstall.ps1`](packaging/chocolatey/tools/chocolateyUninstall.ps1)) to trim quotes from `UninstallString` before invoking `Start-Process`; Chocolatey package updated for `3.0.1` to pull the fixed Windows installer.
+- **CLI Entrypoint & `discover` Exception Handling**:
+  - Wrapped `netcheck.cli` import and `main()` execution inside `_run()` in `netcheck/__main__.py` so `KeyboardInterrupt` (exit `130`), `BrokenPipeError` (exit `0`), and startup/import errors (exit `3`) no longer dump raw `__main__.py` tracebacks.
+  - Added `BrokenPipeError` handling (`EXIT_OK`) in `netcheck/cli/subcommands.py`.
+  - Updated `discover_hosts` in `netcheck/modules/discover.py` to use `as_completed()` and cancel pending futures on `KeyboardInterrupt`.
+  - Added unit tests in `tests/cli/test_entrypoint.py`, `tests/cli/test_subcommands.py`, and `tests/unit/test_discover.py`.
+
 ## [3.0.0] - 2026-12-14
 
 ### Added
