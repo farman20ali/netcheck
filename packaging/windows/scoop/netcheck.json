@@ -1,6 +1,6 @@
 {
     "$schema": "https://raw.githubusercontent.com/lukesampson/scoop/master/schema.json",
-    "version": "3.0.0",
+    "version": "3.0.1",
     "description": "Comprehensive network connectivity checker (ping, TCP, UDP, HTTP, SSL, DNS, traceroute, MTR, port scan, WHOIS, Prometheus, alerting).",
     "homepage": "https://github.com/farman20ali/netcheck",
     "license": "GPL-3.0-only",
