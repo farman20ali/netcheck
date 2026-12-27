@@ -16,6 +16,7 @@ Usage examples
   python3 publish_packages.py --winget                    # submit/update package in WinGet
   python3 publish_packages.py --winget --version 2.5.0    # specify version explicitly
   python3 publish_packages.py --scoop --from-release      # update Scoop bucket manifest repo
+  python3 publish_packages.py --homebrew                  # update Formula/netcheck.rb from PyPI
 
 Environment variables (optional, avoids interactive prompts)
 ------------------------------------------------------------
@@ -689,6 +690,124 @@ def publish_scoop(
     print(f"🔗  Install: scoop bucket add farman20ali https://github.com/{repo} && scoop install netcheck")
 
 
+# ── --homebrew ────────────────────────────────────────────────────────────────
+
+def _resolve_pypi_sdist_sha256(version: str) -> str:
+    """Fetch SHA-256 of netcheckx-<version>.tar.gz from PyPI JSON API (or tarball)."""
+    import json
+    import urllib.error
+    import urllib.request
+
+    tarball_url = f"https://files.pythonhosted.org/packages/source/n/netcheckx/netcheckx-{version}.tar.gz"
+    pypi_json_url = f"https://pypi.org/pypi/netcheckx/{version}/json"
+    print(f"  Resolving PyPI sdist SHA-256 for netcheckx {version} …")
+
+    try:
+        req = urllib.request.Request(
+            pypi_json_url,
+            headers={"User-Agent": "netcheck-publish-script", "Accept": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        for entry in data.get("urls", []):
+            if entry.get("packagetype") == "sdist" or str(entry.get("filename", "")).endswith(".tar.gz"):
+                sha = str(entry.get("digests", {}).get("sha256", "")).strip().lower()
+                if re.fullmatch(r"[0-9a-f]{64}", sha):
+                    return sha
+    except urllib.error.HTTPError as exc:
+        print(f"  ⚠️   PyPI JSON lookup returned HTTP {exc.code}; falling back to direct tarball hash.")
+    except Exception as exc:
+        print(f"  ⚠️   PyPI JSON lookup failed ({exc}); falling back to direct tarball hash.")
+
+    import hashlib
+
+    try:
+        req = urllib.request.Request(tarball_url, headers={"User-Agent": "netcheck-publish-script"})
+        h = hashlib.sha256()
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            while True:
+                chunk = resp.read(65536)
+                if not chunk:
+                    break
+                h.update(chunk)
+        return h.hexdigest().lower()
+    except Exception as exc:
+        sys.exit(
+            f"❌  Failed to resolve PyPI tarball SHA-256 for netcheckx v{version}: {exc}\n"
+            f"    Ensure netcheckx {version} is published to PyPI first."
+        )
+
+
+def publish_homebrew(
+    version: str | None = None,
+    sha256: str | None = None,
+    push: bool = False,
+    yes: bool = False,
+) -> None:
+    """Update Formula/netcheck.rb and packaging/homebrew/netcheck.rb in this repo for *version*."""
+    print("\n─── Updating Homebrew Formula (Single-Repo Tap) ───")
+
+    ver = version or get_version()
+    formula_src = REPO_ROOT / "packaging" / "homebrew" / "netcheck.rb"
+    root_formula = REPO_ROOT / "Formula" / "netcheck.rb"
+    if not formula_src.exists() and not root_formula.exists():
+        sys.exit(f"❌  Homebrew formula template not found at {formula_src} or {root_formula}")
+
+    base_file = root_formula if root_formula.exists() else formula_src
+    tarball_url = f"https://files.pythonhosted.org/packages/source/n/netcheckx/netcheckx-{ver}.tar.gz"
+    if sha256:
+        tarball_sha = sha256.strip().lower()
+        if not re.fullmatch(r"[0-9a-f]{64}", tarball_sha):
+            sys.exit(f"❌  Invalid SHA-256 format: '{sha256}'")
+    else:
+        tarball_sha = _resolve_pypi_sdist_sha256(ver)
+
+    formula_text = base_file.read_text(encoding="utf-8")
+    formula_text = re.sub(r'url\s+"[^"]+"', f'url "{tarball_url}"', formula_text, count=1)
+    formula_text = re.sub(r'sha256\s+"[^"]+"', f'sha256 "{tarball_sha}"', formula_text, count=1)
+
+    root_formula.parent.mkdir(parents=True, exist_ok=True)
+    updated_files = []
+    for target in (root_formula, formula_src):
+        if not target.exists() or target.read_text(encoding="utf-8") != formula_text:
+            target.write_text(formula_text, encoding="utf-8")
+            updated_files.append(str(target.relative_to(REPO_ROOT)))
+            print(f"  ✓ Updated {target.relative_to(REPO_ROOT)}")
+
+    print("\n" + "─" * 60)
+    print("Homebrew Formula Summary")
+    print("─" * 60)
+    print(f"  Tap URL      : https://github.com/farman20ali/netcheck")
+    print(f"  Formula Path : Formula/netcheck.rb")
+    print(f"  Version      : {ver}")
+    print(f"  Tarball URL  : {tarball_url}")
+    print(f"  SHA-256      : {tarball_sha}")
+    print("─" * 60)
+
+    if push:
+        if not _tool_ok("git"):
+            sys.exit("❌  git not found on PATH.")
+        if not yes and sys.stdin.isatty():
+            try:
+                confirm = input(f"\nCommit & push Formula/netcheck.rb v{ver} to origin? [y/N]: ").strip().lower()
+            except (EOFError, KeyboardInterrupt):
+                sys.exit("\nAborted.")
+            if confirm not in ("y", "yes"):
+                print("\n❌  Push cancelled by user (local files remain updated).")
+                return
+        subprocess.run(["git", "add", "Formula/netcheck.rb", "packaging/homebrew/netcheck.rb"], cwd=REPO_ROOT, check=True)
+        diff_res = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=REPO_ROOT)
+        if diff_res.returncode == 0:
+            print("✅  Homebrew formula files are already committed and up to date.")
+        else:
+            _run(["git", "commit", "-m", f"chore(homebrew): update formula to v{ver}"], "Commit Homebrew formula")
+            _run(["git", "push", "origin", "HEAD"], "Push Homebrew formula")
+    elif not updated_files:
+        print("✅  Formula/netcheck.rb and packaging/homebrew/netcheck.rb are already up to date.")
+
+    print("🔗  Users install with: brew tap farman20ali/netcheck https://github.com/farman20ali/netcheck && brew install netcheck")
+
+
 # ── CLI ───────────────────────────────────────────────────────────────────────
 
 def main() -> None:
@@ -708,6 +827,7 @@ def main() -> None:
             f"  {PYTHON_CMD} publish_packages.py --winget\n"
             f"  {PYTHON_CMD} publish_packages.py --winget --winget-version 2.5.0\n"
             f"  {PYTHON_CMD} publish_packages.py --scoop --from-release\n"
+            f"  {PYTHON_CMD} publish_packages.py --homebrew\n"
             f"  {PYTHON_CMD} publish_packages.py --github-release v2.1.0\n"
         )
     )
@@ -747,6 +867,14 @@ def main() -> None:
                    help="GitHub Scoop bucket repository (default: %(default)s)")
     p.add_argument("--scoop-token",      metavar="TOKEN",
                    help="GitHub Personal Access Token for pushing to the Scoop bucket repo")
+    p.add_argument("--homebrew",         action="store_true",
+                   help="Update Formula/netcheck.rb and packaging/homebrew/netcheck.rb from PyPI")
+    p.add_argument("--homebrew-version", metavar="VERSION",
+                   help="Version for Homebrew update (defaults to current netcheck version)")
+    p.add_argument("--homebrew-sha256",  metavar="SHA256",
+                   help="Override PyPI sdist SHA-256 for Homebrew formula")
+    p.add_argument("--push",             action="store_true",
+                   help="(With --homebrew) commit and push updated formula files to origin")
     p.add_argument("--github-release",   metavar="TAG",
                    help="Create a GitHub Release for TAG and attach all dist artefacts")
 
@@ -782,6 +910,13 @@ def main() -> None:
             repo=args.scoop_repo,
             token=args.scoop_token,
             from_release=args.from_release,
+            yes=args.yes,
+        )
+    elif args.homebrew:
+        publish_homebrew(
+            version=args.homebrew_version,
+            sha256=args.homebrew_sha256,
+            push=args.push,
             yes=args.yes,
         )
     elif args.github_release:

@@ -395,39 +395,46 @@ jobs:
 
   publish-homebrew:
     name: Publish to Homebrew Tap
-    needs: create-release
+    needs: [create-release, publish-pypi]
     runs-on: ubuntu-latest
-    env:
-      HOMEBREW_GITHUB_TOKEN: ${{ secrets.HOMEBREW_GITHUB_TOKEN }}
     steps:
-      - name: Checkout Homebrew Tap Repo
-        if: env.HOMEBREW_GITHUB_TOKEN != ''
+      - name: Checkout Repository
         uses: actions/checkout@v4
         with:
-          repository: farman20ali/homebrew-netcheck
-          token: ${{ secrets.HOMEBREW_GITHUB_TOKEN }}
+          ref: main
+          token: ${{ secrets.HOMEBREW_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: Update Formula
-        if: env.HOMEBREW_GITHUB_TOKEN != ''
         run: |
           VERSION="${{ github.ref_name }}"
           VERSION_NUM="${VERSION#v}"
           TARBALL_URL="https://files.pythonhosted.org/packages/source/n/netcheckx/netcheckx-${VERSION_NUM}.tar.gz"
-          SHA256=$(curl -sL "$TARBALL_URL" | sha256sum | cut -d' ' -f1)
+          if ! curl -fsSL "$TARBALL_URL" -o sdist.tar.gz; then
+            echo "PyPI tarball not available yet at $TARBALL_URL - skipping Homebrew formula update."
+            exit 0
+          fi
+          SHA256=$(sha256sum sdist.tar.gz | cut -d' ' -f1)
+          rm -f sdist.tar.gz
           if [ -z "$SHA256" ]; then
             echo "Failed to calculate SHA256"
             exit 1
           fi
-          sed -i "s|url \".*\"|url \"$TARBALL_URL\"|" netcheck.rb
-          sed -i "s|sha256 \".*\"|sha256 \"$SHA256\"|" netcheck.rb
+          mkdir -p Formula
+          for FORMULA_PATH in Formula/netcheck.rb packaging/homebrew/netcheck.rb; do
+            if [ -f "$FORMULA_PATH" ]; then
+              sed -i "s|url \".*\"|url \"$TARBALL_URL\"|" "$FORMULA_PATH"
+              sed -i "s|sha256 \".*\"|sha256 \"$SHA256\"|" "$FORMULA_PATH"
+            fi
+          done
           git config user.email "ci@github.com"
           git config user.name "GitHub Actions"
-          git commit -am "Update netcheck to ${VERSION}"
-          git push
-
-      - name: Skip notice
-        if: env.HOMEBREW_GITHUB_TOKEN == ''
-        run: echo "HOMEBREW_GITHUB_TOKEN not set - skipping Homebrew tap update."
+          git add Formula/netcheck.rb packaging/homebrew/netcheck.rb
+          if git diff --cached --quiet; then
+            echo "Homebrew formula already up to date for ${VERSION}."
+          else
+            git commit -m "chore(homebrew): update formula to ${VERSION}"
+            git push origin main
+          fi
 
   publish-winget:
     name: Publish to Winget
