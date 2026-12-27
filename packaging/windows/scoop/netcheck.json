@@ -6,8 +6,8 @@
     "license": "GPL-3.0-only",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/farman20ali/netcheck/releases/download/v3.0.0/netcheck.exe",
-            "hash": "sha256:0f238864e85c80b7e905bc8ccd8afef5bccc1d973a6a3eba5fae06332bfca6b0"
+            "url": "https://github.com/farman20ali/netcheck/releases/download/v3.0.1/netcheck.exe",
+            "hash": "sha256:58484f7e93f1660effeac2e001ad81bb3fd086600ef613fe36c07a721c4aed1b"
         }
     },
     "bin": "netcheck.exe",
