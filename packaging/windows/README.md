@@ -29,6 +29,14 @@ netcheck --version
 # Add the bucket:
 scoop bucket add farman20ali https://github.com/farman20ali/scoop-netcheck
 scoop install netcheck
+
+# Or install directly from manifest without adding the bucket:
+scoop install https://raw.githubusercontent.com/farman20ali/scoop-netcheck/main/bucket/netcheck.json
+```
+
+To update an existing Scoop install:
+```powershell
+scoop update netcheck
 ```
 
 ## Notes

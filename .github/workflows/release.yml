@@ -457,6 +457,58 @@ jobs:
         shell: pwsh
         run: Write-Host "WINGET_GITHUB_TOKEN not set - skipping Winget update."
 
+  publish-scoop:
+    name: Publish to Scoop Bucket
+    needs: create-release
+    runs-on: ubuntu-latest
+    env:
+      SCOOP_GITHUB_TOKEN: ${{ secrets.SCOOP_GITHUB_TOKEN }}
+    steps:
+      - name: Checkout Scoop Bucket Repo
+        if: env.SCOOP_GITHUB_TOKEN != ''
+        uses: actions/checkout@v4
+        with:
+          repository: farman20ali/scoop-netcheck
+          token: ${{ secrets.SCOOP_GITHUB_TOKEN }}
+
+      - name: Update Scoop Manifest
+        if: env.SCOOP_GITHUB_TOKEN != ''
+        run: |
+          VERSION="${{ github.ref_name }}"
+          VERSION_NUM="${VERSION#v}"
+          EXE_URL="https://github.com/farman20ali/netcheck/releases/download/${VERSION}/netcheck.exe"
+          curl -fsSL "$EXE_URL" -o netcheck.exe
+          SHA256=$(sha256sum netcheck.exe | cut -d' ' -f1)
+          rm -f netcheck.exe
+          if [ -z "$SHA256" ]; then
+            echo "Failed to calculate SHA256 for netcheck.exe"
+            exit 1
+          fi
+          python3 -c '
+          import json
+          from pathlib import Path
+          path = Path("bucket/netcheck.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          data["version"] = "'"$VERSION_NUM"'"
+          data.setdefault("architecture", {}).setdefault("64bit", {})
+          data["architecture"]["64bit"]["url"] = "'"$EXE_URL"'"
+          data["architecture"]["64bit"]["hash"] = "sha256:'"$SHA256"'"
+          path.write_text(json.dumps(data, indent=4) + "\n", encoding="utf-8")
+          '
+          git config user.email "ci@github.com"
+          git config user.name "GitHub Actions"
+          git add bucket/netcheck.json
+          if git diff --cached --quiet; then
+            echo "Scoop manifest already up to date for ${VERSION}."
+          else
+            git commit -m "Update netcheck to ${VERSION}"
+            git push
+          fi
+
+      - name: Skip notice
+        if: env.SCOOP_GITHUB_TOKEN == ''
+        run: echo "SCOOP_GITHUB_TOKEN not set - skipping Scoop bucket update."
+
   build-vscode:
     name: Build VSCode Extension (.vsix)
     needs: create-release

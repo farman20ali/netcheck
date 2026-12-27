@@ -15,6 +15,7 @@ Usage examples
   python3 publish_packages.py --chocolatey                # push nupkg to Chocolatey.org
   python3 publish_packages.py --winget                    # submit/update package in WinGet
   python3 publish_packages.py --winget --version 2.5.0    # specify version explicitly
+  python3 publish_packages.py --scoop --from-release      # update Scoop bucket manifest repo
 
 Environment variables (optional, avoids interactive prompts)
 ------------------------------------------------------------
@@ -22,6 +23,7 @@ Environment variables (optional, avoids interactive prompts)
   SNAPCRAFT_STORE_CREDENTIALS       — Snapcraft exported credentials
   CHOCO_API_KEY                     — Chocolatey.org API key
   WINGET_GITHUB_TOKEN / GH_TOKEN    — GitHub PAT for WinGet PR submission
+  SCOOP_GITHUB_TOKEN / GH_TOKEN     — GitHub PAT for Scoop bucket push
 """
 
 import argparse
@@ -544,6 +546,149 @@ How to set your token:
     print("🔗  Track pull requests at: https://github.com/microsoft/winget-pkgs/pulls")
 
 
+# ── --scoop ────────────────────────────────────────────────────────────────────
+
+def _sha256_file(path: Path) -> str:
+    """Return lowercase SHA-256 hex digest of *path*."""
+    import hashlib
+
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest().lower()
+
+
+def publish_scoop(
+    version: str | None = None,
+    repo: str = "farman20ali/scoop-netcheck",
+    token: str | None = None,
+    from_release: bool = False,
+    yes: bool = False,
+) -> None:
+    """Update the Scoop bucket repository manifest for *version* and push."""
+    import json
+    import tempfile
+
+    print("\n─── Publishing to Scoop Bucket ───")
+
+    if not _tool_ok("git"):
+        sys.exit("❌  git not found on PATH.")
+
+    ver = version or get_version()
+    manifest_path = REPO_ROOT / "packaging" / "windows" / "scoop" / "netcheck.json"
+    if not manifest_path.exists():
+        sys.exit(f"❌  Scoop manifest template not found at {manifest_path}")
+
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    exe_url = f"https://github.com/farman20ali/netcheck/releases/download/v{ver}/netcheck.exe"
+
+    exe_hash = ""
+    if from_release:
+        print(f"  Source: GitHub Release v{ver} (--from-release)")
+        scoop_dir = DIST_DIR / "scoop-from-release"
+        exe_file = _download_from_release(ver, "netcheck.exe", scoop_dir, label="Windows binary")
+        exe_hash = _sha256_file(exe_file)
+    else:
+        local_exe = DIST_DIR / "win" / "netcheck.exe"
+        arch64 = manifest.get("architecture", {}).get("64bit", {})
+        if local_exe.exists() and ver == get_version():
+            print(f"  Hashing local binary: {local_exe}")
+            exe_hash = _sha256_file(local_exe)
+        elif arch64.get("url") == exe_url and str(arch64.get("hash", "")).startswith("sha256:"):
+            candidate = arch64["hash"].split(":", 1)[1].strip().lower()
+            if re.fullmatch(r"[0-9a-f]{64}", candidate):
+                exe_hash = candidate
+                print(f"  Using existing SHA-256 from {manifest_path.name}: {exe_hash}")
+
+    if not exe_hash:
+        print(f"  Resolving netcheck.exe from GitHub Release v{ver} …")
+        scoop_dir = DIST_DIR / "scoop-from-release"
+        exe_file = _download_from_release(ver, "netcheck.exe", scoop_dir, label="Windows binary")
+        exe_hash = _sha256_file(exe_file)
+
+    manifest["version"] = ver
+    manifest.setdefault("architecture", {}).setdefault("64bit", {})
+    manifest["architecture"]["64bit"]["url"] = exe_url
+    manifest["architecture"]["64bit"]["hash"] = f"sha256:{exe_hash}"
+
+    rendered = json.dumps(manifest, indent=4) + "\n"
+    if manifest_path.read_text(encoding="utf-8") != rendered:
+        manifest_path.write_text(rendered, encoding="utf-8")
+        print(f"  ✓ Updated local {manifest_path.relative_to(REPO_ROOT)}")
+
+    auth_token = (
+        token
+        or os.environ.get("SCOOP_GITHUB_TOKEN")
+        or os.environ.get("GH_TOKEN")
+        or os.environ.get("GITHUB_TOKEN")
+    )
+
+    print("\n" + "─" * 60)
+    print("Scoop Bucket Publish Review")
+    print("─" * 60)
+    print(f"  Bucket Repo  : {repo}")
+    print(f"  Version      : {ver}")
+    print(f"  Binary URL   : {exe_url}")
+    print(f"  SHA-256      : {exe_hash}")
+    print("─" * 60)
+
+    if not yes and sys.stdin.isatty():
+        try:
+            confirm = input(f"\nPush Scoop manifest v{ver} to {repo}? [y/N]: ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            sys.exit("\nAborted.")
+        if confirm not in ("y", "yes"):
+            print("\n❌  Scoop publish cancelled by user.")
+            return
+
+    clone_url = (
+        f"https://x-access-token:{auth_token}@github.com/{repo}.git"
+        if auth_token
+        else f"https://github.com/{repo}.git"
+    )
+
+    with tempfile.TemporaryDirectory(prefix="netcheck-scoop-") as td:
+        bucket_clone = Path(td) / "scoop-bucket"
+        clone_res = subprocess.run(
+            ["git", "clone", "--depth", "1", clone_url, str(bucket_clone)],
+            capture_output=True,
+            text=True,
+        )
+        if clone_res.returncode != 0:
+            sys.exit(f"❌  Failed to clone {repo}: {clone_res.stderr.strip()}")
+
+        bucket_dir = bucket_clone / "bucket"
+        bucket_dir.mkdir(parents=True, exist_ok=True)
+        dest_manifest = bucket_dir / "netcheck.json"
+        if dest_manifest.exists() and dest_manifest.read_text(encoding="utf-8") == rendered:
+            print(f"✅  {repo} bucket/netcheck.json is already up to date for v{ver}.")
+            return
+
+        dest_manifest.write_text(rendered, encoding="utf-8")
+        subprocess.run(["git", "add", "bucket/netcheck.json"], cwd=bucket_clone, check=True)
+        commit_res = subprocess.run(
+            ["git", "commit", "-m", f"Update netcheck to v{ver}"],
+            cwd=bucket_clone,
+            capture_output=True,
+            text=True,
+        )
+        if commit_res.returncode != 0:
+            sys.exit(f"❌  git commit failed: {commit_res.stderr.strip()}")
+
+        push_res = subprocess.run(
+            ["git", "push", "origin", "HEAD"],
+            cwd=bucket_clone,
+            capture_output=True,
+            text=True,
+        )
+        if push_res.returncode != 0:
+            sys.exit(f"❌  git push to {repo} failed: {push_res.stderr.strip()}")
+
+    print(f"\n✅  Scoop manifest v{ver} published to https://github.com/{repo}")
+    print(f"🔗  Install: scoop bucket add farman20ali https://github.com/{repo} && scoop install netcheck")
+
+
 # ── CLI ───────────────────────────────────────────────────────────────────────
 
 def main() -> None:
@@ -562,6 +707,7 @@ def main() -> None:
             f"  {PYTHON_CMD} publish_packages.py --chocolatey\n"
             f"  {PYTHON_CMD} publish_packages.py --winget\n"
             f"  {PYTHON_CMD} publish_packages.py --winget --winget-version 2.5.0\n"
+            f"  {PYTHON_CMD} publish_packages.py --scoop --from-release\n"
             f"  {PYTHON_CMD} publish_packages.py --github-release v2.1.0\n"
         )
     )
@@ -593,6 +739,14 @@ def main() -> None:
                    help="GitHub Personal Access Token for WinGet PR submission")
     p.add_argument("--no-submit",        action="store_true",
                    help="(With --winget) generate and validate manifest without submitting PR")
+    p.add_argument("--scoop",            action="store_true",
+                   help="Update and push manifest to the Scoop bucket repository")
+    p.add_argument("--scoop-version",    metavar="VERSION",
+                   help="Version for Scoop update (defaults to current netcheck version)")
+    p.add_argument("--scoop-repo",       default="farman20ali/scoop-netcheck", metavar="OWNER/REPO",
+                   help="GitHub Scoop bucket repository (default: %(default)s)")
+    p.add_argument("--scoop-token",      metavar="TOKEN",
+                   help="GitHub Personal Access Token for pushing to the Scoop bucket repo")
     p.add_argument("--github-release",   metavar="TAG",
                    help="Create a GitHub Release for TAG and attach all dist artefacts")
 
@@ -620,6 +774,14 @@ def main() -> None:
             urls=args.winget_url,
             submit=not args.no_submit,
             token=args.winget_token,
+            yes=args.yes,
+        )
+    elif args.scoop:
+        publish_scoop(
+            version=args.scoop_version,
+            repo=args.scoop_repo,
+            token=args.scoop_token,
+            from_release=args.from_release,
             yes=args.yes,
         )
     elif args.github_release:
